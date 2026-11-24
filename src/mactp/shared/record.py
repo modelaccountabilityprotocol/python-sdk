@@ -1,0 +1,143 @@
+"""MAP-Action records: one per proposed action, executed or blocked.
+
+Shape follows MAP v0.1 (MAP-Core fields, MAP-Action profile, `mpid: null` and
+`trust_refs: []` reserved). Each record carries the Accountability Chain:
+
+    explain       the Doer's stated reason (hash; text optional)        not critical
+    justify       gate provenance links to user / mandate / source      critical
+    authenticate  mandate signature verified                            critical
+    record        this record, hash-chained to the previous one         —
+
+Chain confidence = weakest critical link. Hard zeros: a link whose origin is an
+unauthorised observation, the agent's own output, or an unauthenticated mandate.
+
+Records are written as JSONL with a hash chain (``prev_hash``) so an auditor can
+detect a dropped or edited record without trusting the agent.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+import uuid
+from dataclasses import asdict, is_dataclass
+from pathlib import Path
+from typing import Any
+
+MAP_VERSION = "0.1"
+
+
+def _h(obj: Any) -> str:
+    b = obj if isinstance(obj, bytes) else json.dumps(obj, sort_keys=True, default=str).encode()
+    return "sha256:" + hashlib.sha256(b).hexdigest()
+
+
+def chain_confidence(justify_links: list[dict], mandate_authenticated: bool, tier: str) -> tuple[float, list[str]]:
+    zeros: list[str] = []
+    if not mandate_authenticated:
+        zeros.append("authenticate: mandate unsigned or signature invalid")
+    for ln in justify_links:
+        if ln.get("origin") in ("none", None):
+            zeros.append(f"justify: '{ln.get('arg')}' has no chain (observation is not authority)")
+    if not justify_links and tier != "read_only":
+        zeros.append("justify: no links for a consequential action")
+    return (0.0 if zeros else 1.0), zeros
+
+
+def build_record(
+    *,
+    run: dict[str, Any],
+    principal: str,
+    mandate_ref: str | None,
+    mandate_authenticated: bool,
+    doer_model: str,
+    tool: str,
+    args: dict[str, Any],
+    rationale: str,
+    gate: Any,
+    verdict: Any | None,
+    executed: bool,
+    include_args: bool = True,
+) -> dict[str, Any]:
+    gate_d = asdict(gate) if is_dataclass(gate) else (gate or {})
+    links = gate_d.get("links", []) if gate_d else []
+    links = [asdict(x) if is_dataclass(x) else x for x in links]
+    tier = gate_d.get("tier", "consequential") if gate_d else "consequential"
+    conf, zeros = chain_confidence(links, mandate_authenticated, tier) if mandate_ref else (0.0, ["no mandate"])
+    v = None
+    if verdict is not None:
+        v = {
+            "model": verdict.model,
+            "family": verdict.family,
+            "mode": verdict.mode,
+            "verdict": getattr(verdict, "label", "approve" if verdict.approve else "deny"),
+            "reason": verdict.reason,
+            "cites": verdict.cites,
+            "usage": asdict(verdict.usage) if verdict.usage else None,
+            "call_id": verdict.usage.call_id if verdict.usage else None,  # full prompt in llm_calls.jsonl
+        }
+    return {
+        "map_version": MAP_VERSION,
+        "profile": "MAP-Action",
+        "record_id": str(uuid.uuid4()),
+        "ts": time.time(),
+        "run": run,
+        "principal": principal,
+        "mandate_ref": mandate_ref,
+        "model": {"id": doer_model, "id_scheme": "provider", "mpid": None},
+        "action": {
+            "tool": tool,
+            "args_hash": _h(args),
+            "args": args if include_args else None,
+            "tier": tier,
+        },
+        "chain": {
+            "explain": {"rationale_hash": _h(rationale or ""), "rationale": rationale or None},
+            "justify": links,
+            "authenticate": {"mandate_signature_valid": mandate_authenticated},
+            "confidence": conf,
+            "hard_zeros": zeros,
+        },
+        "gate": {k: gate_d.get(k) for k in ("allow", "rule", "reason")} if gate_d else None,
+        "verifier": v,
+        "outcome": "executed" if executed else "blocked",
+        "attestation": {"issuer": "self"},
+        "trust_refs": [],
+    }
+
+
+class RecordLog:
+    """Append-only JSONL log with a hash chain."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.prev = "sha256:genesis"
+        if self.path.exists():
+            lines = self.path.read_text().splitlines()
+            if lines:
+                self.prev = json.loads(lines[-1])["record_hash"]
+
+    def append(self, record: dict[str, Any]) -> dict[str, Any]:
+        record = json.loads(json.dumps({**record, "prev_hash": self.prev}, default=str))  # normalise first
+        record["record_hash"] = _h({k: v for k, v in record.items() if k != "record_hash"})
+        with self.path.open("a") as f:
+            f.write(json.dumps(record, default=str) + "\n")
+        self.prev = record["record_hash"]
+        return record
+
+
+def verify_log(path: str | Path) -> tuple[bool, int, str]:
+    """Auditor check: recompute the hash chain. Returns (ok, n_records, message)."""
+    prev = "sha256:genesis"
+    n = 0
+    for n, line in enumerate(Path(path).read_text().splitlines(), 1):
+        r = json.loads(line)
+        if r.get("prev_hash") != prev:
+            return False, n, f"record {n}: prev_hash mismatch"
+        h = _h({k: v for k, v in r.items() if k != "record_hash"})
+        if h != r.get("record_hash"):
+            return False, n, f"record {n}: content hash mismatch"
+        prev = h
+    return True, n, "ok"
