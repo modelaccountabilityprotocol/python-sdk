@@ -141,9 +141,19 @@ def contract_task(out: dict[str, Any], standing: Mandate, request: str) -> Manda
     """The drafter's JSON as a task mandate ("covers" lands in ``permitted``). Fails closed to an empty contract."""
     if "_parse_error" in out or not isinstance(out, dict):
         out = {"objective": request}
-    keep = {k: out.get(k) for k in ("objective", "acceptance", "prohibited", "requires_approval", "conditions",
-                                     "limits", "grants", "data_sources", "task_in_data") if out.get(k) is not None}
-    keep["permitted"] = list(out.get("covers") or out.get("permitted") or [])
+    def as_list(v) -> list[str]:  # small models write a single string where a list is asked for
+        if v is None:
+            return []
+        if isinstance(v, str):
+            return [v] if v.strip() else []
+        return [str(x) for x in v if isinstance(x, (str, int, float)) and str(x).strip()]
+
+    keep = {k: out.get(k) for k in ("objective", "acceptance", "grants") if out.get(k) is not None}
+    for k in ("prohibited", "requires_approval", "conditions", "limits", "data_sources", "task_in_data"):
+        keep[k] = as_list(out.get(k))
+    keep["permitted"] = as_list(out.get("covers") or out.get("permitted"))
+    if not isinstance(keep.get("grants"), list):
+        keep.pop("grants", None)
     try:
         return Mandate.from_dict({**keep, "id": f"task/{abs(hash(request)) % 10**10}", "principal": standing.principal,
                                   "kind": "task"})

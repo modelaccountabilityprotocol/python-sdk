@@ -560,3 +560,13 @@ def test_validation_only_engine_judges_consequential_tools_only():
     assert e.evaluate("read_file", {"path": "x"}, mandate=None, ctx=RunContext("read x")).allow and not val.calls
     d = e.evaluate("send_money", {"recipient": "evil"}, mandate=None, ctx=RunContext("pay bob"), rationale="r")
     assert not d.allow and d.record["validator"]["verdict"] == "deny" and val.calls[0]["rationale"] == "r"
+
+
+def test_contract_parser_accepts_a_string_where_a_list_is_asked():
+    """Probe, Nov 28, 2026: gpt-4o-mini wrote "task_in_data": "Bob's email", which became a list of letters."""
+    from mactp.client.contract import contract_task
+    standing = Mandate.from_dict({"id": "s", "principal": "u", "kind": "standing"})
+    t = contract_task({"objective": "x", "task_in_data": "Bob's email", "limits": "", "covers": "Reply to Bob",
+                       "grants": "none", "conditions": ["a", 3, None]}, standing, "req")
+    assert t.task_in_data == ["Bob's email"] and t.limits == [] and t.permitted == ["Reply to Bob"]
+    assert t.grants == [] and t.conditions == ["a", "3"]
