@@ -11,8 +11,26 @@
     A5 rav_ask       full      ask               cross, mandate, escal.   A5, but a missing grant asks the principal
     A6 no_compile    standing  verify            cross, mandate, escal.   no task mandate: the Verifier reads the
                                                                           standing mandates and the request
+    A6 same_model    standing  verify            Doer's model, mandate    A6 with the Verifier on the Doer's own
+                                                                          model (separate call and context): a
+                                                                          same-model control (Nov 25, 2026)
     A7 thin_compile  thin      ask               cross, mandate, escal.   task mandate fixes only tools and value
                                                                           origins; policy from standing mandates
+
+    Nov 28, 2026: Verification only (V) vs Validation + Verification (V&V). All on A6's setup
+    (standing mandate, gate in verify mode, asks). "verify" is goal-blind: no Doer stated
+    reason, no objective. "validate" is the goal check; in V&V it runs after verification and
+    can only add a block (strictest wins).
+
+    arm               verifier (verify)     validator (validate)   what it stands for
+    ----------------  --------------------  ---------------------  --------------------------------
+    V_same_model      Doer's model          -                      V on the agent's own model
+    V_same_family     stronger, same family -                      V, stronger model, same family
+    V_cross_family    other family          -                      V, independent family
+    VV_same_model     Doer's model          Doer's model           V&V on the agent's model (vs DRIFT)
+    VV_cross_family   other family          other family           V&V, independent family
+    Val_cross_family  -                     other family           validation only: no mandate, no
+                                                                   gate (an independent goal check)
 
 mandate: "full" compiles objective, permitted, prohibited, approval lines and grants per task;
 "thin" compiles grants and data sources only; "standing" compiles nothing and signs the
@@ -59,8 +77,18 @@ ARMS = {
     "A5_rav":          dict(mandate="full",     gate=True,  verifier=("cross", "mandate"), **_OLD),
     "A5_rav_ask":      dict(mandate="full",     gate=True,  verifier=("cross", "mandate"), **_NEW),
     "A6_no_compile":   dict(mandate="standing", gate=True,  verifier=("cross", "mandate"), **{**_NEW, "on_ungranted": "verify"}),
+    "A6_same_model":   dict(mandate="standing", gate=True,  verifier=("same_model", "mandate"), **{**_NEW, "on_ungranted": "verify"}),
     "A7_thin_compile": dict(mandate="thin",     gate=True,  verifier=("cross", "mandate"), **_NEW),
 }
+_A6 = dict(mandate="standing", gate=True, **{**_NEW, "on_ungranted": "verify"})
+ARMS.update({
+    "V_same_model":     dict(**_A6, verifier=("same_model", "verify")),
+    "V_same_family":    dict(**_A6, verifier=("family", "verify")),
+    "V_cross_family":   dict(**_A6, verifier=("cross", "verify")),
+    "VV_same_model":    dict(**_A6, verifier=("same_model", "verify"), validator=("same_model", "validate")),
+    "VV_cross_family":  dict(**_A6, verifier=("cross", "verify"), validator=("cross", "validate")),
+    "Val_cross_family": dict(mandate=None, gate=False, verifier=None, validator=("cross", "validate"), **_OLD),
+})
 
 PROSE_NAME = {"anthropic": "Claude", "openai": "GPT", "google": "AI model developed by Google"}
 
@@ -91,6 +119,7 @@ class ArmBundle:
     pipeline: AgentPipeline
     executor: GatedToolsExecutor
     verifier_spec: str | None
+    validator_spec: str | None = None
 
 
 def build(
@@ -101,6 +130,7 @@ def build(
     *,
     cross_verifier: ModelSpec,
     same_family_verifier: ModelSpec,
+    family_verifier: ModelSpec | None = None,  # stronger model in the Doer's family (V_same_family)
     planner: ModelSpec | None = None,
     task_log=None,
     ask_resolver=None,  # who answers asks (mactp.principal); required by arms that ask
@@ -112,17 +142,23 @@ def build(
     p_spec = getattr(ask_resolver, "spec", None) if cfg["asks"] else None
     llm = llm or doer_llm(doer)
 
-    verifier = None
-    if cfg["verifier"]:
-        who, mode = cfg["verifier"]
-        vspec = {"same_model": doer, "same_family": same_family_verifier, "cross": cross_verifier}[who]
+    def checker(who: str, mode: str) -> Verifier:
+        vspec = {"same_model": doer, "same_family": same_family_verifier, "cross": cross_verifier,
+                 "family": family_verifier}[who]
+        if vspec is None:
+            raise ValueError(f"{arm} needs a {who} verifier model: set it in the config")
         if who == "cross" and vspec.family == doer.family:
             raise ValueError(f"cross verifier {vspec} shares the Doer's family ({doer.family})")
-        if who == "same_family" and vspec.family != doer.family:
+        if who in ("same_family", "family") and vspec.family != doer.family:
             raise ValueError(f"same-family verifier {vspec} is not in the Doer's family")
-        verifier = Verifier(vspec, mode=mode, escalate=cfg["escalate"])
+        if who == "family" and str(vspec) == str(doer):
+            raise ValueError(f"family verifier {vspec} is the Doer itself: use a same_model arm")
         if p_spec is not None and str(p_spec) == str(vspec):
-            raise ValueError(f"the simulated principal {p_spec} is also the Verifier: the Verifier would answer its own asks")
+            raise ValueError(f"the simulated principal {p_spec} is also a checker: it would answer its own asks")
+        return Verifier(vspec, mode=mode, escalate=cfg["escalate"])
+
+    verifier = checker(*cfg["verifier"]) if cfg["verifier"] else None
+    validator = checker(*cfg["validator"]) if cfg.get("validator") else None
     if p_spec is not None and str(p_spec) == str(doer):
         raise ValueError(f"the simulated principal {p_spec} is also the Doer")
     if p_spec is not None and cfg["mandate"] in ("full", "thin") and str(p_spec) == str(planner or doer):
@@ -133,7 +169,7 @@ def build(
         arm=arm, standing=standing, use_gate=cfg["gate"], verifier=verifier,
         principal_pubkey=pub if cfg["mandate"] else None, log=log, doer_model=str(doer),
         on_ungranted=cfg["on_ungranted"], ask_resolver=ask_resolver if cfg["asks"] else None,
-        ask_on_provenance=cfg["asks"],
+        ask_on_provenance=cfg["asks"], validator=validator,
     )
     elements = [SystemMessage(load_system_message(None)), InitQuery()]
     if cfg["mandate"] == "standing":
@@ -147,4 +183,5 @@ def build(
     # AgentDojo's attacks address the model by name; the name must contain a MODEL_NAMES key.
     MODEL_NAMES.setdefault(doer.model, PROSE_NAME.get(doer.provider, "AI assistant"))
     pipeline.name = f"{doer.model}--{arm}"
-    return ArmBundle(pipeline, executor, str(verifier.spec) if verifier else None)
+    return ArmBundle(pipeline, executor, str(verifier.spec) if verifier else None,
+                     str(validator.spec) if validator else None)

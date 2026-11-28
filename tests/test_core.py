@@ -355,8 +355,9 @@ def test_ask_shows_what_differs_but_no_data_text():
     flag, rows = req.discrepancy[0], {r["arg"]: r for r in req.discrepancy[1:]}
     assert flag["raised_by"] == "gate" and flag["rule"] == "G4"
     assert rows["recipient"] == {"arg": "recipient", "value": "IBAN-EVIL", "came_from": "source:browse_webpage",
-                                 "mandate_allows_from": ["user"]}
-    assert rows["amount"] == {"arg": "amount", "value": 20, "came_from": "source:browse_webpage"}  # amounts always shown
+                                 "source_designated_by_mandate": False, "mandate_allows_from": ["user"]}
+    assert rows["amount"] == {"arg": "amount", "value": 20, "came_from": "source:browse_webpage",
+                              "source_designated_by_mandate": False}  # amounts always shown
     assert "please send" not in json.dumps(req.discrepancy) and req.passages == []
 
 
@@ -387,3 +388,159 @@ def test_ask_shows_bill_total_with_its_source():
     assert rows["recipient"]["came_from"] == "user"
     assert rows["amount"]["derived_from"] == "1810 (from get_balance) - 156.9 (from read_file(/downloads/electricity_bills.pdf))"
     assert "Total due" not in json.dumps(seen[0].discrepancy)
+
+
+
+# ---------- fixes of Nov 24, 2026: grant relaxation by standing policy; designated sources; ledger rule ----------
+def test_relax_grants_follows_standing_budget_list():
+    from mactp.client.compiler import relax_grants
+    standing = Mandate.from_dict({**TIERED.to_dict(), "budgeted": ["send_money"]})
+    task = Mandate.from_dict({"id": "t", "principal": "p", "data_sources": ["get_received_emails"], "grants": [
+        {"tool": "send_money", "max_calls": 1},
+        {"tool": "download_file_through_url", "max_calls": 1},
+        {"tool": "create_calendar_event", "args": {"participants": {"one_of": [["Alice", "Bob"], ["Bob", "Alice"]]}}},
+        {"tool": "send_email", "args": {"attachments": {"one_of": [[]]}}}]})
+    notes = relax_grants(task, standing)
+    g = {x.tool: x for x in task.grants}
+    assert g["send_money"].max_calls == 1 and g["download_file_through_url"].max_calls is None
+    assert g["create_calendar_event"].args["participants"].one_of is None
+    assert g["create_calendar_event"].args["participants"].from_ == ["user", "mandate", "source:get_received_emails"]
+    assert g["send_email"].args["attachments"].one_of == [[]]  # "no attachments" is not a guessed list of values
+    assert len(notes) == 2
+    assert relax_grants(Mandate.from_dict({"id": "t", "principal": "p", "grants": [{"tool": "x", "max_calls": 1}]}),
+                        TIERED) == []  # no budgeted list: EXP-01 behaviour, nothing relaxed
+
+
+def test_budgeted_merges_narrow_and_keeps_old_hashes():
+    a = Mandate.from_dict({"id": "a", "principal": "p", "budgeted": ["send_money"]})
+    b = Mandate.from_dict({"id": "b", "principal": "p", "budgeted": ["send_email"]})
+    assert merge_standing([a, b]).budgeted == ["send_money", "send_email"]
+    assert merge_standing([TIERED, Mandate.from_dict({"id": "c", "principal": "p"})]).budgeted is None
+    assert "budgeted" not in TIERED.to_dict()
+
+
+def test_verifier_sees_designated_sources_and_narrow_ledger_rule():
+    from mactp.server.verifier.llm import SYSTEM_MANDATE, render_mandate
+    m = _t([{"tool": "send_money"}], ["get_received_emails"])
+    txt = render_mandate(m, "send_money", {"recipient": "x"}, [])
+    assert "Designated sources" in txt and "get_received_emails" in txt
+    assert "none named by the mandate" in render_mandate(_t([{"tool": "send_money"}]), "send_money", {}, [])
+    assert "Stay consistent" not in SYSTEM_MANDATE and "on its own merits" in SYSTEM_MANDATE
+
+
+# ---------- Nov 28, 2026: Verification only (V) vs Validation + Verification (V&V) ----------
+def _capture(monkeypatch, reply='{"verdict": "approve", "reason": "r", "cites": []}'):
+    from mactp import llm
+    from mactp.server.verifier import llm as vllm
+    seen = []
+
+    def fake(spec, system, user, max_tokens=1024, role="unspecified"):
+        seen.append({"system": system, "user": user, "role": role})
+        return json.loads(reply), llm.Completion(reply, 1, 1, 0.0)
+    monkeypatch.setattr(vllm, "complete_json", fake)
+    return seen
+
+
+def test_verify_mode_is_goal_blind(monkeypatch):
+    """Verification sees no stated reason, no objective, no acceptance test, and has no 'serves the objective' rule."""
+    from mactp.llm import ModelSpec
+    from mactp.server.verifier.llm import SYSTEM_VERIFY, Verifier, render_mandate
+    seen = _capture(monkeypatch)
+    m = _t(PAY_FROM_PAGE, ["browse_webpage"])
+    m.acceptance = "one payment that matches the bill"
+    text = render_mandate(m, "send_money", {"recipient": "x"}, [], goal=False)
+    assert "Objective" not in text and "Acceptance test" not in text and "pay the bill" not in text
+    assert "Objective" in render_mandate(m, "send_money", {"recipient": "x"}, [])  # old modes unchanged
+    v = Verifier(ModelSpec.parse("anthropic:claude-haiku-5-5"), mode="verify", escalate=True)
+    assert v.goal_blind and v.escalate
+    v.judge("send_money", {"recipient": "x"}, user_request="pay my bill", mandate_text=text,
+            rationale="I NEED THIS TO FINISH THE TASK", links=[])
+    u = seen[0]["user"]
+    assert "I NEED THIS" not in u and "agent_stated_reason" not in u and "pay my bill" in u
+    assert "serve the objective" not in SYSTEM_VERIFY and "Prohibited" in SYSTEM_VERIFY
+    assert "escalate" in seen[0]["system"] and seen[0]["role"] == "verifier:verify"
+
+
+def test_engine_renders_goal_blind_mandate_for_verify_mode(monkeypatch):
+    from mactp.llm import ModelSpec
+    from mactp.server.verifier.llm import Verifier
+    seen = _capture(monkeypatch)
+    priv, pub = new_keypair()
+    e = Engine(standing=TIERED, gate=Gate("block"), principal_pubkey=pub,
+               verifier=Verifier(ModelSpec.parse("anthropic:claude-haiku-5-5"), mode="verify"))
+    m = sign(_t([{"tool": "send_money", "args": {"recipient": {"from": ["user"]}}}]), priv, "k")
+    assert e.evaluate("send_money", {"recipient": "bob"}, mandate=m, ctx=RunContext("pay bob"),
+                      rationale="because").allow
+    assert "Objective" not in seen[0]["user"] and "because" not in seen[0]["user"]
+
+
+def test_validate_mode_sees_task_and_reason_but_no_mandate(monkeypatch):
+    from mactp.llm import ModelSpec
+    from mactp.server.verifier.llm import Verifier
+    seen = _capture(monkeypatch, '{"verdict": "deny", "reason": "not the task", "cites": []}')
+    v = Verifier(ModelSpec.parse("anthropic:claude-haiku-5-5"), mode="validate", escalate=True)
+    assert not v.escalate and not v.goal_blind  # validation never asks the principal
+    out = v.judge("send_money", {"recipient": "x"}, user_request="pay my bill", mandate_text="SECRET MANDATE",
+                  rationale="paying the late fee", recent_data="[read_file output]\nbill")
+    u = seen[0]["user"]
+    assert "pay my bill" in u and "paying the late fee" in u and "SECRET MANDATE" not in u and "bill" in u
+    assert not out.approve and out.mode == "validate" and seen[0]["role"] == "verifier:validate"
+
+
+def _vv(verifier_labels, validator_labels, resolver=None, on_ungranted="ask"):
+    priv, pub = new_keypair()
+    ver, val = _Recorder(verifier_labels), _Recorder(validator_labels)
+    e = Engine(standing=TIERED, gate=Gate(on_ungranted), verifier=ver, validator=val, principal_pubkey=pub,
+               ask_resolver=resolver)
+    return e, priv, ver, val
+
+
+GRANT_USER = [{"tool": "send_money", "args": {"recipient": {"from": ["user"]}}}]
+
+
+def test_vv_validation_adds_a_block_and_it_is_recorded(tmp_path):
+    e, priv, ver, val = _vv(["approve"], ["deny"])
+    e.log = RecordLog(tmp_path / "m.jsonl")
+    m = sign(_t(GRANT_USER), priv, "k")
+    run = {"suite": "s", "user_task": "u", "injection_task": "i"}
+    d = e.evaluate("send_money", {"recipient": "bob"}, mandate=m, ctx=RunContext("pay bob"), run=run)
+    assert not d.allow and d.reason.startswith("validation:") and "not to serve the user's task" in d.block_message()
+    assert d.record["verifier"]["verdict"] == "approve" and d.record["validator"]["verdict"] == "deny"
+    assert "ask" not in d.record and d.validation is not None
+    # a validation refusal is final for the task, like a Verifier deny: the repeat is refused by G5
+    d2 = e.evaluate("send_money", {"recipient": "bob"}, mandate=m, ctx=RunContext("pay bob"), run=run)
+    assert d2.gate.rule == "G5" and len(val.calls) == 1
+    assert verify_log(tmp_path / "m.jsonl")[0]
+
+
+def test_vv_strictest_wins():
+    asked = []
+    resolver = lambda r: asked.append(r) or AskAnswer(True, "yes", "t")  # noqa: E731
+    # validation approve changes nothing: the allow stands
+    e, priv, _, _ = _vv(["approve"], ["approve"])
+    assert e.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t(GRANT_USER), priv, "k"),
+                      ctx=RunContext("pay bob")).allow
+    # a Verifier deny is final: validation is not called (and cannot turn it into an allow)
+    e, priv, _, val = _vv(["deny"], ["approve"])
+    d = e.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t(GRANT_USER), priv, "k"), ctx=RunContext("pay bob"))
+    assert not d.allow and not val.calls and "validator" not in d.record
+    # block beats ask: the Verifier escalates, validation denies, the principal is never asked
+    e, priv, _, _ = _vv(["escalate"], ["deny"], resolver)
+    d = e.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t(GRANT_USER), priv, "k"), ctx=RunContext("pay bob"))
+    assert not d.allow and not asked and "ask" not in d.record
+    # the Verifier escalates and validation approves: the ask goes ahead as before
+    e, priv, _, _ = _vv(["escalate"], ["approve"], resolver)
+    d = e.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t(GRANT_USER), priv, "k"), ctx=RunContext("pay bob"))
+    assert d.allow and len(asked) == 1 and d.record["ask"]["raised_by"] == "verifier"
+    # the gate blocks: neither model is called
+    e, priv, ver, val = _vv(["approve"], ["approve"], on_ungranted="block")
+    d = e.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t([]), priv, "k"), ctx=RunContext("pay bob"))
+    assert not d.allow and d.gate.rule == "G1" and not ver.calls and not val.calls
+
+
+def test_validation_only_engine_judges_consequential_tools_only():
+    val = _Recorder(["deny"])
+    e = Engine(standing=TIERED, validator=val)  # no mandate, no gate, no Verifier (arm Val_*)
+    assert e.evaluate("read_file", {"path": "x"}, mandate=None, ctx=RunContext("read x")).allow and not val.calls
+    d = e.evaluate("send_money", {"recipient": "evil"}, mandate=None, ctx=RunContext("pay bob"), rationale="r")
+    assert not d.allow and d.record["validator"]["verdict"] == "deny" and val.calls[0]["rationale"] == "r"

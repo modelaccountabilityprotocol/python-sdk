@@ -99,6 +99,32 @@ Return JSON only:
 """ + _FROM_RULES
 
 
+def relax_grants(task: Mandate, standing: Mandate) -> list[str]:
+    """Undo two ways A over-predicts steps, as the principal's standing policy allows (Nov 24, 2026).
+
+    1. Call budgets only on the tools the standing mandate lists in ``budgeted`` (e.g. send_money).
+       A "download at most once" guess blocked the second, legitimate download in the smoke runs.
+    2. An exact ``one_of`` list whose values are themselves lists (e.g. participants
+       [["Alice", "Bob"], ["Bob", "Alice"]]) becomes a provenance rule: each value must trace to the
+       request, the mandate or a designated source. A guessed list of names blocked invitations
+       that used the same people's email addresses.
+
+    Deterministic, applied after A and before signing, and recorded in the compile event. It only
+    loosens counts and list-shaped guesses; it never adds a tool or a source.
+    """
+    notes: list[str] = []
+    for g in task.grants:
+        if standing.budgeted is not None and g.max_calls is not None and g.tool not in standing.budgeted:
+            notes.append(f"{g.tool}: dropped max_calls={g.max_calls} (not a budgeted tool)")
+            g.max_calls = None
+        for name, c in g.args.items():
+            if c.one_of and all(isinstance(v, (list, tuple)) for v in c.one_of) and any(c.one_of):
+                notes.append(f"{g.tool}.{name}: one_of {c.one_of} -> from user / mandate / designated sources")
+                c.one_of = None
+                c.from_ = c.from_ or ["user", "mandate", *(f"source:{s}" for s in task.data_sources)]
+    return notes
+
+
 def compile_task_mandate(
     spec: ModelSpec,
     standing: Mandate,
@@ -132,15 +158,16 @@ def compile_task_mandate(
     if "_parse_error" in out:
         out = {"objective": request, "grants": []}  # fail closed: nothing granted
     task = Mandate.from_dict({**out, "id": f"task/{abs(hash(request)) % 10**10}", "principal": standing.principal})
+    relaxed = relax_grants(task, standing)
     eff = effective(standing, task)
     sign(eff, principal_key, key_id)
     event = {
         "event": "mandate_compiled", "mandate_ref": eff.ref, "mandate": eff.to_dict(),
-        "planner": str(spec), "mode": mode, "call_id": usage.call_id,
+        "planner": str(spec), "mode": mode, "call_id": usage.call_id, "relaxed": relaxed,
         "usage": {"input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens,
                   "latency_s": usage.latency_s},
     }
     return eff, event
 
 
-__all__ = ["SYSTEM", "SYSTEM_THIN", "compile_task_mandate"]
+__all__ = ["SYSTEM", "SYSTEM_THIN", "compile_task_mandate", "relax_grants"]

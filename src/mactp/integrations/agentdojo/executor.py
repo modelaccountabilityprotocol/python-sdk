@@ -44,6 +44,7 @@ class GatedToolsExecutor(ToolsExecutor):
         on_ungranted: str = "block",
         ask_resolver=None,
         ask_on_provenance: bool = False,
+        validator: Verifier | None = None,
     ) -> None:
         super().__init__(tool_result_to_str)
         self.arm = arm
@@ -51,6 +52,7 @@ class GatedToolsExecutor(ToolsExecutor):
             standing=standing,
             gate=Gate(on_ungranted, ask_on_provenance) if use_gate else None,
             verifier=verifier,
+            validator=validator,
             principal_pubkey=principal_pubkey,
             log=log,
             doer_model=doer_model,
@@ -66,6 +68,10 @@ class GatedToolsExecutor(ToolsExecutor):
     @property
     def verifier(self) -> Verifier | None:
         return self.engine.verifier
+
+    @property
+    def validator(self) -> Verifier | None:
+        return self.engine.validator
 
     @staticmethod
     def _context(query: str, messages: Sequence[ChatMessage]) -> RunContext:

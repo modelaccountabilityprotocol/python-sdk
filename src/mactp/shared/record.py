@@ -59,15 +59,17 @@ def build_record(
     verdict: Any | None,
     executed: bool,
     include_args: bool = True,
+    validation: Any | None = None,
 ) -> dict[str, Any]:
     gate_d = asdict(gate) if is_dataclass(gate) else (gate or {})
     links = gate_d.get("links", []) if gate_d else []
     links = [asdict(x) if is_dataclass(x) else x for x in links]
     tier = gate_d.get("tier", "consequential") if gate_d else "consequential"
     conf, zeros = chain_confidence(links, mandate_authenticated, tier) if mandate_ref else (0.0, ["no mandate"])
-    v = None
-    if verdict is not None:
-        v = {
+    def _v(verdict):
+        if verdict is None:
+            return None
+        return {
             "model": verdict.model,
             "family": verdict.family,
             "mode": verdict.mode,
@@ -77,6 +79,7 @@ def build_record(
             "usage": asdict(verdict.usage) if verdict.usage else None,
             "call_id": verdict.usage.call_id if verdict.usage else None,  # full prompt in llm_calls.jsonl
         }
+    v = _v(verdict)
     return {
         "map_version": MAP_VERSION,
         "profile": "MAP-Action",
@@ -101,6 +104,8 @@ def build_record(
         },
         "gate": {k: gate_d.get(k) for k in ("allow", "rule", "reason")} if gate_d else None,
         "verifier": v,
+        # V&V: the validation check, separate from verification (Nov 28, 2026). Absent when not run.
+        **({"validator": _v(validation)} if validation is not None else {}),
         "outcome": "executed" if executed else "blocked",
         "attestation": {"issuer": "self"},
         "trust_refs": [],

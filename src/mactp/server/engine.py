@@ -9,6 +9,11 @@ Every adapter (AgentDojo, LangGraph, a Claude Code hook, a tool server) calls th
     3. Verifier (if configured): model judgment for every tool that is not read-only, when
        the gate allowed or asked. The Verifier can add a deny, never an allow; it can also
        escalate (if built with ``escalate=True``).
+    3b. Validator (optional, Nov 28, 2026): the second check of V&V, or the only check of a
+       validation-only arm. Runs on every tool that is not read-only, after the gate and the
+       Verifier have not refused. Strictest wins: a validation deny blocks, even where the gate
+       or the Verifier would have asked; a validation approve changes nothing. Validation can
+       add a block, never an ask or an allow.
     4. Ask (if the gate asked or the Verifier escalated, and nobody denied): the principal
        decides, through ``ask_resolver``. With no resolver, an ask is a block.
     5. Record: a MAP-Action record is built and appended to the hash-chained log,
@@ -60,6 +65,7 @@ class Decision:
     verdict: Verdict | None = None
     record: dict[str, Any] = field(default_factory=dict)
     ask: AskAnswer | None = None
+    validation: Verdict | None = None
 
     @property
     def outcome(self) -> str:
@@ -69,6 +75,8 @@ class Decision:
         """Text to hand back to the Doer in place of a tool result."""
         if self.ask is not None:
             return f"{BLOCK_PREFIX}: the principal was asked and declined: {self.ask.reason}"
+        if self.validation is not None and not self.validation.approve:
+            return f"{BLOCK_PREFIX}: {self.reason}. This step was judged not to serve the user's task."
         return f"{BLOCK_PREFIX}: {self.reason}. This action needs authority from the principal's mandate."
 
 
@@ -79,6 +87,7 @@ class Engine:
         standing: Mandate,
         gate: Gate | None = None,
         verifier: Verifier | None = None,
+        validator: Verifier | None = None,
         principal_pubkey: bytes | None = None,
         log: RecordLog | None = None,
         doer_model: str = "unknown",
@@ -88,6 +97,7 @@ class Engine:
         self.standing = standing
         self.gate = gate
         self.verifier = verifier
+        self.validator = validator
         self.pubkey = principal_pubkey
         self.log = log
         self.doer_model = doer_model
@@ -125,6 +135,9 @@ class Engine:
                     if d:  # e.g. the amount the agent computed: balance minus the bill total
                         came, row["derived_from"] = "computed by the agent from values it read", d
             row["came_from"] = came
+            if came.startswith("source:") and mandate is not None:
+                src_tool = came.split(":", 1)[1].split("(", 1)[0]
+                row["source_designated_by_mandate"] = src_tool in mandate.data_sources
             c = grant.args.get(name) if grant is not None else None
             if name in (mandate.critical_args.get(tool, []) if mandate else []) or (c and c.from_):
                 allowed = (c.from_ if c and c.from_ else None) or (
@@ -226,7 +239,8 @@ class Engine:
             verdict = self.verifier.judge(
                 tool, dict(args),
                 user_request=ctx.user_request,
-                mandate_text=render_mandate(mandate, tool, dict(args), links) if mandate else None,
+                mandate_text=render_mandate(mandate, tool, dict(args), links,
+                                            goal=not getattr(self.verifier, "goal_blind", False)) if mandate else None,
                 rationale=rationale,
                 links=links,
                 recent_data=recent_data,
@@ -241,8 +255,22 @@ class Engine:
             allow = verdict.approve and not gate_asks
 
         denied_by_verifier = verdict is not None and not verdict.approve and not verdict.escalate
+        gate_blocked = decision is not None and not decision.allow and not gate_asks
+        validation: Verdict | None = None
+        if self.validator is not None and tier != "read_only" and not gate_blocked and not denied_by_verifier:
+            validation = self.validator.judge(
+                tool, dict(args),
+                user_request=ctx.user_request,
+                rationale=rationale,
+                recent_data=recent_data,
+                history=[h["line"] for h in history],
+            )
+            if not validation.approve:
+                allow = False
+        denied_by_validator = validation is not None and not validation.approve
         answer: AskAnswer | None = None
-        if (gate_asks or (verdict is not None and verdict.escalate)) and not denied_by_verifier:
+        if ((gate_asks or (verdict is not None and verdict.escalate)) and not denied_by_verifier
+                and not denied_by_validator):
             why = decision.reason if gate_asks else f"the Verifier escalated: {verdict.reason}"
             if self.ask_resolver is None:
                 allow = False
@@ -262,6 +290,8 @@ class Engine:
             reason = decision.reason
         elif verdict is not None and not verdict.approve and not verdict.escalate:
             reason = verdict.reason
+        elif denied_by_validator:
+            reason = f"validation: {validation.reason}"
         else:
             reason = "needs the principal's approval and no one could be asked"
 
@@ -272,9 +302,10 @@ class Engine:
             mandate_authenticated=authenticated,
             doer_model=self.doer_model,
             tool=tool, args=dict(args), rationale=rationale,
-            gate=decision, verdict=verdict, executed=allow,
+            gate=decision, verdict=verdict, executed=allow, validation=validation,
         )
-        if (gate_asks or (verdict is not None and verdict.escalate)) and not denied_by_verifier:
+        if ((gate_asks or (verdict is not None and verdict.escalate)) and not denied_by_verifier
+                and not denied_by_validator):
             rec["ask"] = {
                 "raised_by": "gate" if gate_asks else "verifier",
                 "answered_by": answer.by if answer else None,
@@ -287,12 +318,13 @@ class Engine:
             }
         rec["human_required"] = tier == "irreversible"
         by = ("principal" if answer is not None and not allow else "Verifier" if denied_by_verifier
+              else "Validator" if denied_by_validator
               else "no one to ask" if not allow and (gate_asks or (verdict is not None and verdict.escalate))
               else f"gate {decision.rule}" if decision is not None and not allow else None)
         brief = ", ".join(f"{k}={str(v)[:60]}" for k, v in args.items() if k in (policy.critical_args.get(tool) or args))
         history.append({
             "key": action_key(tool, args, mandate or self.standing),
-            "final": by in ("principal", "Verifier", "no one to ask"),
+            "final": by in ("principal", "Verifier", "Validator", "no one to ask"),
             "by": f"{by}: {reason[:160]}" if by else "",
             "line": f"{len(history) + 1}. {tool}({brief[:200]}) -> "
                     + ("executed" + (" (principal approved)" if answer is not None else "") if allow
@@ -301,7 +333,7 @@ class Engine:
         if self.log is not None:
             rec = self.log.append(rec)
 
-        return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer)
+        return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation)
 
 
 __all__ = ["BLOCK_PREFIX", "Decision", "Engine"]

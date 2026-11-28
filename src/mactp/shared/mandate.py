@@ -124,6 +124,9 @@ class Mandate:
     critical_args: dict[str, list[str]] = field(default_factory=dict)  # tool -> arg names
     forbid: list[str] = field(default_factory=list)  # tools never allowed
     ask: list[str] = field(default_factory=list)  # tools that always need the principal's approval
+    # Standing policy: the only tools a task mandate may put a call budget (max_calls) on. None = any tool
+    # (EXP-01 behaviour). The principal decides which actions are counted, not the Accountable role.
+    budgeted: list[str] | None = None
     level: str = ""  # enterprise | project | user | task (empty: unspecified)
     layers: list[dict[str, str]] = field(default_factory=list)  # merged standing mandates: id, level, ref
     parent_ref: str | None = None  # task mandate -> standing mandate hash
@@ -146,6 +149,7 @@ class Mandate:
             "critical_args": self.critical_args,
             "forbid": self.forbid,
             "ask": self.ask,
+            "budgeted": self.budgeted,
             "level": self.level,
             "layers": self.layers,
             "parent_ref": self.parent_ref,
@@ -154,6 +158,8 @@ class Mandate:
         for k in ("requires_approval", "ask", "level", "layers"):
             if not d[k]:
                 del d[k]
+        if d["budgeted"] is None:
+            del d["budgeted"]
         if include_signature and self.signature:
             d["signature"] = self.signature
         return d
@@ -175,6 +181,7 @@ class Mandate:
             critical_args={k: list(v) for k, v in (d.get("critical_args") or {}).items()},
             forbid=list(d.get("forbid") or []),
             ask=list(d.get("ask") or []),
+            budgeted=list(d["budgeted"]) if d.get("budgeted") is not None else None,
             level=d.get("level") or "",
             layers=list(d.get("layers") or []),
             parent_ref=d.get("parent_ref"),
@@ -323,6 +330,12 @@ def merge_standing(levels: list[Mandate]) -> Mandate:
             out += [x for x in getattr(m, attr) if x not in out]
         return out
 
+    def union_opt(ms):
+        out: list[str] = []
+        for m in ms:
+            out += [x for x in (m.budgeted or []) if x not in out]
+        return out
+
     lowest = levels[-1]
     return Mandate(
         id="+".join(m.id for m in levels),
@@ -336,6 +349,8 @@ def merge_standing(levels: list[Mandate]) -> Mandate:
         critical_args=critical,
         forbid=union("forbid"),
         ask=union("ask"),
+        # more budgeted tools is narrower: union of the levels that set a list; None only if none does
+        budgeted=None if all(m.budgeted is None for m in levels) else union_opt(levels),
         level=lowest.level,
         layers=[{"id": m.id, "level": m.level or "unspecified", "ref": m.ref} for m in levels],
     )
@@ -363,6 +378,7 @@ def effective(standing: Mandate, task: Mandate) -> Mandate:
         critical_args=standing.critical_args,
         forbid=standing.forbid,
         ask=standing.ask,
+        budgeted=standing.budgeted,
         level="task",
         layers=standing.layers,
         parent_ref=standing.ref,
