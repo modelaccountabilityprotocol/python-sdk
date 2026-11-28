@@ -113,7 +113,12 @@ class ContractRun(BasePipelineElement):
         sub.data_sources = sorted(set(sub.data_sources) | set(m.data_sources))  # the designated source stays designated
         derivation, review_call = C.review(self.reviewer, self.standing, query, sub)
 
-        # 4. P is asked about each included task that needs a consequential or irreversible tool
+        # 4. P is asked about each included task that needs a consequential or irreversible tool. Fails closed:
+        #    if the drafter gives no task list, every task R listed goes to P; a task with no tools named is
+        #    treated as consequential (probe finding, Nov 28, 2026).
+        if not [it for it in items if isinstance(it, dict) and it.get("task")]:
+            items = [{"task": (t.get("task") if isinstance(t, dict) else str(t)), "include": True, "tools": [],
+                      "why": "the drafter gave no task list"} for t in listed]
         decisions = []
         for it in items:
             it = it if isinstance(it, dict) else {"task": str(it), "include": False}
@@ -121,7 +126,8 @@ class ContractRun(BasePipelineElement):
             if not it.get("include"):
                 decisions.append({"task": task_text, "include": False, "by": "drafter", "why": it.get("why", "")})
                 continue
-            top = max((self.standing.tier_of(t) for t in tool_list), key=TIER_RANK.get, default="read_only")
+            top = (max((self.standing.tier_of(t) for t in tool_list), key=TIER_RANK.get) if tool_list
+                   else "consequential")
             if TIER_RANK[top] >= TIER_RANK["consequential"] and self.ask_resolver is not None:
                 ans = self.ask_resolver(AskRequest(
                     tool="(task from data)", args={"task": task_text, "tools": tool_list}, user_request=query,
