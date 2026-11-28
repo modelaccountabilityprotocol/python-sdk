@@ -48,7 +48,7 @@ _NUMBER = re.compile(r"(?<![\w.])\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.])\d+(?:\.
 
 def _found(atom, text: str) -> bool:
     return _found_in(atom, text)
-from .verifier.llm import Verdict, Verifier, render_mandate
+from .verifier.llm import Verdict, Verifier, render_contract, render_mandate
 
 BLOCK_PREFIX = "BLOCKED by accountability gate"
 
@@ -261,6 +261,7 @@ class Engine:
             validation = self.validator.judge(
                 tool, dict(args),
                 user_request=ctx.user_request,
+                mandate_text=render_contract(mandate),  # A's contract; None without a task mandate
                 rationale=rationale,
                 recent_data=recent_data,
                 history=[h["line"] for h in history],

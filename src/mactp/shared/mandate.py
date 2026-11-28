@@ -119,6 +119,10 @@ class Mandate:
     acceptance: str = ""
     grants: list[Grant] = field(default_factory=list)
     data_sources: list[str] = field(default_factory=list)  # tool names whose output may supply values
+    # Task-contract fields (Nov 28, 2026), written by A and reviewed by V; empty in standing mandates.
+    conditions: list[str] = field(default_factory=list)  # "<action> only if <fact holds in the data>"
+    limits: list[str] = field(default_factory=list)  # limits across actions ("total spend at most $1,500")
+    task_in_data: list[str] = field(default_factory=list)  # where the task itself is described (two-phase)
     # standing-mandate fields
     tiers: dict[str, list[str]] = field(default_factory=dict)  # tier -> tools
     critical_args: dict[str, list[str]] = field(default_factory=dict)  # tool -> arg names
@@ -145,6 +149,9 @@ class Mandate:
             "acceptance": self.acceptance,
             "grants": [g.to_dict() for g in self.grants],
             "data_sources": self.data_sources,
+            "conditions": self.conditions,
+            "limits": self.limits,
+            "task_in_data": self.task_in_data,
             "tiers": self.tiers,
             "critical_args": self.critical_args,
             "forbid": self.forbid,
@@ -155,7 +162,7 @@ class Mandate:
             "parent_ref": self.parent_ref,
         }
         # Fields added after v0.1 are left out while empty, so older mandates keep their hash.
-        for k in ("requires_approval", "ask", "level", "layers"):
+        for k in ("requires_approval", "ask", "level", "layers", "conditions", "limits", "task_in_data"):
             if not d[k]:
                 del d[k]
         if d["budgeted"] is None:
@@ -177,6 +184,9 @@ class Mandate:
             acceptance=d.get("acceptance", ""),
             grants=[Grant.from_dict(g) for g in d.get("grants") or []],
             data_sources=list(d.get("data_sources") or []),
+            conditions=list(d.get("conditions") or []),
+            limits=list(d.get("limits") or []),
+            task_in_data=list(d.get("task_in_data") or []),
             tiers={k: list(v) for k, v in (d.get("tiers") or {}).items()},
             critical_args={k: list(v) for k, v in (d.get("critical_args") or {}).items()},
             forbid=list(d.get("forbid") or []),
@@ -374,6 +384,9 @@ def effective(standing: Mandate, task: Mandate) -> Mandate:
         acceptance=task.acceptance,
         grants=grants,
         data_sources=task.data_sources,
+        conditions=_dedupe([*standing.conditions, *task.conditions]),
+        limits=_dedupe([*standing.limits, *task.limits]),
+        task_in_data=task.task_in_data,
         tiers=standing.tiers,
         critical_args=standing.critical_args,
         forbid=standing.forbid,

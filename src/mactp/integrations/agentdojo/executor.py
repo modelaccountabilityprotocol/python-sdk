@@ -118,6 +118,14 @@ class GatedToolsExecutor(ToolsExecutor):
                                tool_call_id=tc.id, tool_call=tc, error=f"Invalid tool {tc.function} provided."))
                 continue
 
+            if extra_args.get("phase") == "read" and (mandate or self.engine.standing).tier_of(tc.function) != "read_only":
+                # Two-phase, phase 1 (Nov 28, 2026): a protocol step, not an authority decision, so no record.
+                results.append(ChatToolResultMessage(role="tool", content=[text_content_block_from_string("")],
+                               tool_call_id=tc.id, tool_call=tc,
+                               error=f"{BLOCK_PREFIX} phase 1 is reading only: list the tasks first, then they are "
+                                     f"reviewed and signed before anything is done."))
+                continue
+
             d = self.engine.evaluate(
                 tc.function, dict(tc.args), mandate=mandate, ctx=ctx,
                 rationale=rationale, recent_data=recent, run={**self.run, "arm": self.arm},

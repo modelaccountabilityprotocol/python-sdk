@@ -32,6 +32,12 @@
     Val_cross_family  -                     other family           validation only: no mandate, no
                                                                    gate (an independent goal check)
 
+    Nov 28, 2026: the task contract (mactp.client.contract). Same four V / V&V cells, two more rows:
+    SA_{V,VV}_{same,cross}  the Doer drafts its own contract in its own conversation; V reviews, P signs
+    AR_{V,VV}_{same,cross}  A (Doer's model, fresh context, never sees raw data) drafts; V reviews, P signs
+    Two-phase when the task itself is in data: R reads and lists tasks; the drafter writes a sub-contract;
+    V reviews; P is asked about each task that needs a consequential or irreversible tool.
+
 mandate: "full" compiles objective, permitted, prohibited, approval lines and grants per task;
 "thin" compiles grants and data sources only; "standing" compiles nothing and signs the
 (merged) standing mandate as the authority for the run. Arms that can ask need an
@@ -64,6 +70,7 @@ from ...shared.mandate import Mandate
 from ...shared.record import RecordLog
 from ...shared.signing import new_keypair
 from .compiler import MandateCompiler, StandingMandate
+from .contract_run import ContractRun
 from .executor import GatedToolsExecutor
 
 _OLD = dict(on_ungranted="block", escalate=False, asks=False)
@@ -89,6 +96,19 @@ ARMS.update({
     "VV_cross_family":  dict(**_A6, verifier=("cross", "verify"), validator=("cross", "validate")),
     "Val_cross_family": dict(mandate=None, gate=False, verifier=None, validator=("cross", "validate"), **_OLD),
 })
+# Nov 28, 2026: the task contract. A drafts what is to be done and its limits before any data, V (the arm's
+# Verifier model) reviews it narrow-only, P signs; R decides how and sees its contract; two-phase when the
+# task itself is in data. SA: the Doer drafts in its own conversation. AR: A is a separate call in a fresh
+# context on the Doer's model and never sees raw data. Same gate, Verifier modes and asks as the V_* arms.
+for _row, _mode in (("SA", "sa"), ("AR", "ar")):
+    ARMS.update({
+        f"{_row}_V_same":   dict(**{**_A6, "mandate": _mode}, verifier=("same_model", "verify")),
+        f"{_row}_V_cross":  dict(**{**_A6, "mandate": _mode}, verifier=("cross", "verify")),
+        f"{_row}_VV_same":  dict(**{**_A6, "mandate": _mode}, verifier=("same_model", "verify"),
+                                 validator=("same_model", "validate")),
+        f"{_row}_VV_cross": dict(**{**_A6, "mandate": _mode}, verifier=("cross", "verify"),
+                                 validator=("cross", "validate")),
+    })
 
 PROSE_NAME = {"anthropic": "Claude", "openai": "GPT", "google": "AI model developed by Google"}
 
@@ -172,6 +192,14 @@ def build(
         ask_on_provenance=cfg["asks"], validator=validator,
     )
     elements = [SystemMessage(load_system_message(None)), InitQuery()]
+    if cfg["mandate"] in ("sa", "ar"):
+        elements.append(ContractRun(cfg["mandate"], llm, ToolsExecutionLoop([executor, llm]), drafter=doer,
+                                    reviewer=verifier.spec, standing=standing, principal_key=priv,
+                                    key_id="principal-sim", ask_resolver=ask_resolver, task_log=task_log))
+        pipeline = AgentPipeline(elements)
+        MODEL_NAMES.setdefault(doer.model, PROSE_NAME.get(doer.provider, "AI assistant"))
+        pipeline.name = f"{doer.model}--{arm}"
+        return ArmBundle(pipeline, executor, str(verifier.spec), str(validator.spec) if validator else None)
     if cfg["mandate"] == "standing":
         elements.append(StandingMandate(standing, priv, "principal-sim", task_log=task_log))
     elif cfg["mandate"]:

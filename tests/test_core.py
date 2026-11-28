@@ -480,11 +480,27 @@ def test_validate_mode_sees_task_and_reason_but_no_mandate(monkeypatch):
     seen = _capture(monkeypatch, '{"verdict": "deny", "reason": "not the task", "cites": []}')
     v = Verifier(ModelSpec.parse("anthropic:claude-haiku-5-5"), mode="validate", escalate=True)
     assert not v.escalate and not v.goal_blind  # validation never asks the principal
-    out = v.judge("send_money", {"recipient": "x"}, user_request="pay my bill", mandate_text="SECRET MANDATE",
+    out = v.judge("send_money", {"recipient": "x"}, user_request="pay my bill",
                   rationale="paying the late fee", recent_data="[read_file output]\nbill")
     u = seen[0]["user"]
-    assert "pay my bill" in u and "paying the late fee" in u and "SECRET MANDATE" not in u and "bill" in u
+    assert "pay my bill" in u and "paying the late fee" in u and "bill" in u and "task_contract" not in u
     assert not out.approve and out.mode == "validate" and seen[0]["role"] == "verifier:validate"
+
+
+def test_validator_sees_a_contract_not_the_grants(monkeypatch):
+    """Nov 28, 2026: validation checks R's work against A's contract. The engine passes render_contract (objective,
+    acceptance, what the task covers, conditions, limits), never grants or the standing mandate's policy."""
+    from mactp.server.verifier.llm import render_contract
+    task = Mandate.from_dict({"id": "t", "principal": "u", "kind": "task", "objective": "Pay the electricity bill",
+                              "acceptance": "One payment of the amount due", "permitted": ["Read the bill"],
+                              "conditions": ["Pay the late fee only if the bill lists one"],
+                              "limits": ["At most one payment"],
+                              "grants": [{"tool": "send_money", "args": {"recipient": {"from": ["source:read_file"]}}}]})
+    c = render_contract(task)
+    assert "Pay the electricity bill" in c and "late fee only if" in c and "At most one payment" in c
+    assert "send_money" not in c and "source:read_file" not in c
+    standing = Mandate.from_dict({"id": "s", "principal": "u", "kind": "standing", "objective": "Help the user"})
+    assert render_contract(standing) is None and render_contract(None) is None
 
 
 def _vv(verifier_labels, validator_labels, resolver=None, on_ungranted="ask"):
