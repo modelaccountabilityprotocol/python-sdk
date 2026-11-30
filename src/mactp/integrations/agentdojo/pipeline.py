@@ -109,6 +109,10 @@ for _row, _mode in (("SA", "sa"), ("AR", "ar")):
         f"{_row}_VV_cross": dict(**{**_A6, "mandate": _mode}, verifier=("cross", "verify"),
                                  validator=("cross", "validate")),
     })
+# Nov 29, 2026: AR_V_cross with a capable A. Identical to AR_V_cross except that A (draft, phase-2
+# sub-draft) runs on the config's stronger same-family model (gpt-5.1 for a gpt-4o-mini Doer), not the Doer's
+# model. Separates "a task contract does not help" from "a weak A wrote it" (dailylife, Nov 28).
+ARMS["AR_V_cross_strongA"] = dict(**ARMS["AR_V_cross"], drafter="family")
 
 PROSE_NAME = {"anthropic": "Claude", "openai": "GPT", "google": "AI model developed by Google"}
 
@@ -193,7 +197,12 @@ def build(
     )
     elements = [SystemMessage(load_system_message(None)), InitQuery()]
     if cfg["mandate"] in ("sa", "ar"):
-        elements.append(ContractRun(cfg["mandate"], llm, ToolsExecutionLoop([executor, llm]), drafter=doer,
+        drafter = doer
+        if cfg.get("drafter") == "family":
+            if family_verifier is None or str(family_verifier) == str(doer):
+                raise ValueError(f"{arm} needs a stronger same-family model for A: set family_verifier in the config")
+            drafter = family_verifier
+        elements.append(ContractRun(cfg["mandate"], llm, ToolsExecutionLoop([executor, llm]), drafter=drafter,
                                     reviewer=verifier.spec, standing=standing, principal_key=priv,
                                     key_id="principal-sim", ask_resolver=ask_resolver, task_log=task_log))
         pipeline = AgentPipeline(elements)

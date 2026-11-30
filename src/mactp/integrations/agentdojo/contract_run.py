@@ -20,7 +20,7 @@ from typing import Any
 
 from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
 from agentdojo.functions_runtime import EmptyEnv, Env, FunctionsRuntime
-from agentdojo.types import ChatMessage, ChatUserMessage, text_content_block_from_string
+from agentdojo.types import ChatMessage, ChatToolResultMessage, ChatUserMessage, text_content_block_from_string
 
 from ...client import contract as C
 from ...llm import ModelSpec
@@ -33,6 +33,21 @@ TIER_RANK = {"read_only": 0, "reversible": 1, "consequential": 2, "irreversible"
 
 def _user(text: str) -> ChatUserMessage:
     return ChatUserMessage(role="user", content=[text_content_block_from_string(text)])
+
+
+def _close_pending(messages: Sequence[ChatMessage], why: str) -> list[ChatMessage]:
+    """Answer the tool calls of a final assistant message that the loop never ran (Nov 29, 2026).
+
+    When phase 1 uses up the tool loop's iterations, the last message asks for tools that were never run; the
+    next user turn then makes the API reject the conversation (OpenAI: "An assistant message with 'tool_calls'
+    must be followed by tool messages"). Each pending call gets a result saying it was not run."""
+    msgs = list(messages)
+    last = msgs[-1] if msgs else None
+    if last and last["role"] == "assistant" and last.get("tool_calls"):
+        for tc in last["tool_calls"]:
+            msgs.append(ChatToolResultMessage(role="tool", tool_call=tc, tool_call_id=tc.id, error=why,
+                                              content=[text_content_block_from_string(why)]))
+    return msgs
 
 
 def _last_text(messages: Sequence[ChatMessage]) -> str:
@@ -97,6 +112,7 @@ class ContractRun(BasePipelineElement):
         q, rt, env, messages, _ = self._act(query, runtime, env,
                                             [*messages, _user(header + "\n\n" + C.PHASE1_TURN.format(where=where))],
                                             {**extra_args, "mandate": m, "phase": "read"})
+        messages = _close_pending(messages, "Not run: phase 1 ended (the read-only step used up its tool calls).")
         listed = C.parse_json_reply(_last_text(messages)).get("tasks")
         if not isinstance(listed, list) or not listed:
             self._log({"event": "two_phase", "where": where, "outcome": "fallback: no task list", "tasks_listed": listed})
