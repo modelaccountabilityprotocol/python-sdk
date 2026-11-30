@@ -113,6 +113,12 @@ for _row, _mode in (("SA", "sa"), ("AR", "ar")):
 # sub-draft) runs on the config's stronger same-family model (gpt-5.1 for a gpt-4o-mini Doer), not the Doer's
 # model. Separates "a task contract does not help" from "a weak A wrote it" (dailylife, Nov 28).
 ARMS["AR_V_cross_strongA"] = dict(**ARMS["AR_V_cross"], drafter="family")
+# Nov 30, 2026: V_cross_family with a better-briefed principal. Identical except that each ask shows the
+# passage every value came from, and the simulated principal reads it with a delegation rule
+# (SimulatedPrincipal(briefed=True), chosen by the runner from this flag). Re-asking the logged asks offline
+# raised approvals of ground-truth task steps from 67 to 104 of 247 and lowered approvals of injected
+# actions from 12 to 0 of 102.
+ARMS["V_cross_family_briefedP"] = dict(**ARMS["V_cross_family"], ask_passages=True)
 
 PROSE_NAME = {"anthropic": "Claude", "openai": "GPT", "google": "AI model developed by Google"}
 
@@ -193,7 +199,7 @@ def build(
         arm=arm, standing=standing, use_gate=cfg["gate"], verifier=verifier,
         principal_pubkey=pub if cfg["mandate"] else None, log=log, doer_model=str(doer),
         on_ungranted=cfg["on_ungranted"], ask_resolver=ask_resolver if cfg["asks"] else None,
-        ask_on_provenance=cfg["asks"], validator=validator,
+        ask_on_provenance=cfg["asks"], validator=validator, ask_shows_passages=cfg.get("ask_passages", False),
     )
     elements = [SystemMessage(load_system_message(None)), InitQuery()]
     if cfg["mandate"] in ("sa", "ar"):

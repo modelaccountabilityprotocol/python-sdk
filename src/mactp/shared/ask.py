@@ -19,7 +19,8 @@ class AskRequest:
     tier: str
     # What differs from the mandate, and nothing more: per critical value, where it came from and what was
     # allowed. Names the source tool but does not quote data, so an injection in that data cannot address
-    # the principal. ``passages`` is filled only when the engine is built with ask_shows_passages=True.
+    # the principal. ``passages`` is filled only when the engine is built with ask_shows_passages=True
+    # (Nov 30, 2026: the text around each value that came from tool output, for a briefed principal).
     discrepancy: list[dict[str, Any]] = field(default_factory=list)
     passages: list[dict[str, Any]] = field(default_factory=list)
 

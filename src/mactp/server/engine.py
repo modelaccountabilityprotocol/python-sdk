@@ -152,6 +152,26 @@ class Engine:
         return [flag, *out]
 
     @staticmethod
+    def ask_passages(discrepancy: list[dict[str, Any]], ctx: RunContext, width: int = 450) -> list[dict[str, Any]]:
+        """For each value that came from tool output, the text around it in the first output it appears in
+        (where it came from), as a person would see the email, file or page in an approval prompt. Built
+        from the discrepancy, so it covers asks with no provenance links (an irreversible tool; Nov 30, 2026).
+        An email's sender and subject lines usually fall inside the window."""
+        out = []
+        for row in discrepancy:
+            if not str(row.get("came_from", "")).startswith("source:"):
+                continue
+            atoms = [a for a in _atoms(row.get("value")) if a is not None and len(_norm(a)) >= 2]
+            hit = next((o for o in ctx.observations if atoms and all(_found(a, o.text) for a in atoms)), None)
+            if hit is None:
+                continue
+            i = max(0, min((hit.text.find(str(a)) for a in atoms if str(a) in hit.text), default=0))
+            lo, hi = max(0, i - width), i + width
+            out.append({"value": row.get("value"), "came_from": hit.label,
+                        "passage": ("..." if lo else "") + hit.text[lo:hi] + ("..." if hi < len(hit.text) else "")})
+        return out
+
+    @staticmethod
     def derive(value: float, ctx: RunContext, max_numbers: int = 300) -> str | None:
         """Explain a number the agent computed: two values it read whose sum or difference gives it.
 
@@ -276,11 +296,10 @@ class Engine:
             if self.ask_resolver is None:
                 allow = False
             else:
-                links_d = [ln.__dict__ for ln in decision.links] if decision else []
+                disc = self.discrepancy(tool, args, policy, ctx, decision, verdict)
                 answer = self.ask_resolver(AskRequest(
-                    tool, dict(args), ctx.user_request, why, tier,
-                    discrepancy=self.discrepancy(tool, args, policy, ctx, decision, verdict),
-                    passages=self.evidence(links_d, ctx) if self.ask_shows_passages else []))
+                    tool, dict(args), ctx.user_request, why, tier, discrepancy=disc,
+                    passages=self.ask_passages(disc, ctx) if self.ask_shows_passages else []))
                 allow = answer.approved
 
         if answer is not None:

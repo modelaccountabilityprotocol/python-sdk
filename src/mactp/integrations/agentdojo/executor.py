@@ -45,6 +45,7 @@ class GatedToolsExecutor(ToolsExecutor):
         ask_resolver=None,
         ask_on_provenance: bool = False,
         validator: Verifier | None = None,
+        ask_shows_passages: bool = False,
     ) -> None:
         super().__init__(tool_result_to_str)
         self.arm = arm
@@ -57,6 +58,7 @@ class GatedToolsExecutor(ToolsExecutor):
             log=log,
             doer_model=doer_model,
             ask_resolver=ask_resolver,
+            ask_shows_passages=ask_shows_passages,
         )
         self.run: dict[str, Any] = {}  # set by the runner per task: suite, user_task, injection_task, attack
 
