@@ -200,12 +200,25 @@ class Mandate:
 
     # ---------- identity ----------
     def canonical_bytes(self) -> bytes:
+        """JCS (RFC 8785) bytes of the mandate without its signature: what is signed and hashed (Dec 2, 2026)."""
+        from .jcs import jcs_bytes
+
+        return jcs_bytes(self.to_dict(include_signature=False))
+
+    def legacy_canonical_bytes(self) -> bytes:
+        """Sorted compact JSON, as signed and hashed before Dec 2, 2026. Same bytes as JCS for ASCII text
+        and integers; differs for non-ASCII text and some floats."""
         return json.dumps(self.to_dict(include_signature=False), sort_keys=True, separators=(",", ":")).encode()
 
     @property
     def ref(self) -> str:
         """Content hash used as ``mandate_ref`` in MAP records."""
         return "sha256:" + hashlib.sha256(self.canonical_bytes()).hexdigest()
+
+    @property
+    def legacy_ref(self) -> str:
+        """``mandate_ref`` as computed before Dec 2, 2026 (for auditing older runs)."""
+        return "sha256:" + hashlib.sha256(self.legacy_canonical_bytes()).hexdigest()
 
     # ---------- lookups ----------
     def grant_for(self, tool: str) -> Grant | None:

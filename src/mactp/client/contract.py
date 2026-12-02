@@ -209,22 +209,26 @@ def review(v_spec: ModelSpec, standing: Mandate, request: str, task: Mandate) ->
     return apply_review(task, out if isinstance(out, dict) else {}), usage.call_id
 
 
-def sign_contract(standing: Mandate, task: Mandate, principal_key: bytes, key_id: str) -> tuple[Mandate, list[str]]:
-    """Standing policy relaxes over-predicted counts (``budgeted``), the merge narrows, P signs."""
+def sign_contract(standing: Mandate, task: Mandate, principal_key, key_id: str | None = None) -> tuple[Mandate, list[str]]:
+    """Standing policy relaxes over-predicted counts (``budgeted``), the merge narrows, and the contract is
+    signed with the principal's key. The text was drafted by A and reviewed by V, not written by the
+    principal, so the signature says so (``delegated``, decided Dec 2, 2026). ``principal_key``: a
+    ``Signer`` or PEM bytes."""
     relaxed = relax_grants(task, standing)
     eff = effective(standing, task)
-    sign(eff, principal_key, key_id)
+    sign(eff, principal_key, key_id, delegated={"by": "accountable", "under": standing.ref})
     return eff, relaxed
 
 
-def review_and_sign(v_spec: ModelSpec, standing: Mandate, request: str, task: Mandate, principal_key: bytes,
-                    key_id: str, *, drafted_by: str, phase: int = 1, draft_call: str | None = None,
+def review_and_sign(v_spec: ModelSpec, standing: Mandate, request: str, task: Mandate, principal_key,
+                    key_id: str | None = None, *, drafted_by: str, phase: int = 1, draft_call: str | None = None,
                     extra: dict[str, Any] | None = None) -> Signed:
     """V reviews the draft (narrow-only), then P signs."""
     derivation, review_call = review(v_spec, standing, request, task)
     eff, relaxed = sign_contract(standing, task, principal_key, key_id)
     event = {"event": "mandate_contract", "phase": phase, "drafted_by": drafted_by, "draft_call_id": draft_call,
              "review_call_id": review_call, "reviewer": str(v_spec), "derivation": derivation, "relaxed": relaxed,
+             "request": request, "standing_id": standing.id, "standing_ref": standing.ref,
              "mandate_ref": eff.ref, "mandate": eff.to_dict(), **(extra or {})}
     return Signed(eff, event)
 

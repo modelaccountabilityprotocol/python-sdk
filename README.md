@@ -33,6 +33,27 @@ Records written before Dec 1, 2026 are `map_version: "0.1"` and stay as written 
 
 OpenTelemetry: `mactp.otel.attributes_for(record)` gives the `act_ai.*` span attributes (`map-spec/otel/attributes.md`); `annotate_span(span, record)` sets them and adds the `act_ai.gate.decision` event for a blocked, asked or escalated action. `Engine(..., otel=True)` annotates the current span after every decision (`pip install 'mactp[otel]'`); telemetry never changes a decision.
 
+## Signatures, run folders and audit (Dec 2, 2026)
+
+- **Mandate signatures** are a detached JWS (EdDSA) over the mandate's JCS bytes (RFC 8785, `mactp.shared.jcs`).
+  `kid` is the RFC 7638 JWK thumbprint of the public key; `signer` is a URI (`did:key:…`, a certificate identity,
+  `did:web:…`, or `sim:principal` in experiments); `level` is 0 unsigned, 1 an existing key, 2 an identity
+  certificate, 3 an organization key. A mandate compiled or drafted for the principal carries `delegated`
+  (`by`, `under`): it was signed with the principal's key, not written by them. Signatures made before Dec 2
+  (`{"alg": "ed25519", "kid", "sig"}` over sorted JSON) still verify.
+- **Keys**: `Signer.ephemeral()` (experiments) or `Signer.from_pem_file()` (a key you already have).
+  `save_public_key(folder / "keys.json", signer)` saves the public half only.
+- **Records** add `chain.authenticate.{level, signer, kid, delegated, verified}`, `action.tool_call_id`
+  (= `gen_ai.tool.call.id`), `action.action_id`, `agent.role` and, with `Engine(otel=True)`, `trace`.
+  The record chain hashes JCS; older chains still verify.
+- **`Engine(min_level={"irreversible": 2})`** blocks actions whose mandate was signed below that level
+  (rule `G-LEVEL`). Off by default.
+- **OTel** adds `act_ai.action.id`, `act_ai.action.args_digest`, `act_ai.agent.role`,
+  `act_ai.verifier.provider.name`, `act_ai.chain.hard_zeros`, `act_ai.mandate.auth_level`, the counters
+  `act_ai.gate.decisions` / `act_ai.verifier.verdicts`, and `gen_ai.evaluation.result` events.
+- **Audit**: `python -m mactp.audit RUN_FOLDER` checks the record chain, that each mandate hashes to its
+  `mandate_ref` and verifies with `keys.json`, and that every cited mandate is present.
+
 ## Install
 
 ```bash

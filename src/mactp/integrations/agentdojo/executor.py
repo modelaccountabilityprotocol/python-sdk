@@ -131,6 +131,7 @@ class GatedToolsExecutor(ToolsExecutor):
             d = self.engine.evaluate(
                 tc.function, dict(tc.args), mandate=mandate, ctx=ctx,
                 rationale=rationale, recent_data=recent, run={**self.run, "arm": self.arm},
+                tool_call_id=getattr(tc, "id", None),
             )
             if d.allow:
                 out, err = runtime.run_function(env, tc.function, tc.args)

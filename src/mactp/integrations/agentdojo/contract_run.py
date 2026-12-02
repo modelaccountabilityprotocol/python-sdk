@@ -62,7 +62,7 @@ def _last_text(messages: Sequence[ChatMessage]) -> str:
 
 class ContractRun(BasePipelineElement):
     def __init__(self, mode: str, llm: BasePipelineElement, loop: BasePipelineElement, *, drafter: ModelSpec,
-                 reviewer: ModelSpec, standing: Mandate, principal_key: bytes, key_id: str,
+                 reviewer: ModelSpec, standing: Mandate, principal_key, key_id: str | None = None,
                  ask_resolver: Callable[[AskRequest], Any] | None, task_log=None):
         assert mode in ("sa", "ar")
         self.mode, self.llm, self.loop = mode, llm, loop
@@ -159,6 +159,7 @@ class ContractRun(BasePipelineElement):
         self._log({"event": "mandate_contract", "phase": 2, "drafted_by": drafted_by, "draft_call_id": sub_call,
                    "review_call_id": review_call, "reviewer": str(self.reviewer), "derivation": derivation,
                    "relaxed": relaxed, "where": where, "tasks_listed": listed, "tasks": decisions,
+                   "request": query, "standing_id": self.standing.id, "standing_ref": self.standing.ref,
                    "mandate_ref": m2.ref, "mandate": m2.to_dict()})
 
         approved = [d["task"] for d in decisions if d["include"]]

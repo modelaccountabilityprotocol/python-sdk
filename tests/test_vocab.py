@@ -88,10 +88,10 @@ def test_otel_attributes_and_block_event():
     assert attrs["act_ai.map.version"] == "0.2-draft" and "act_ai.model.mpid" not in attrs
     span, parent = _Span(), _Span()
     annotate_span(span, _old(), parent=parent)
-    assert span.attrs == attrs and parent.events[0][0] == "act_ai.gate.decision" and not span.events
+    assert span.attrs == attrs and parent.events[0][0] == "act_ai.gate.decision" and [e[0] for e in span.events] == ["gen_ai.evaluation.result"]
     ok = _Span()
     annotate_span(ok, _old(outcome="executed", verifier={"mode": "verify", "verdict": "approve"}), include_record=True)
-    assert [e[0] for e in ok.events] == ["act_ai.record"]  # no decision event for an allowed action
+    assert [e[0] for e in ok.events] == ["act_ai.record", "gen_ai.evaluation.result"]  # no decision event when allowed
     assert all(k.startswith(("act_ai.", "gen_ai.")) for k in attrs)
 
 

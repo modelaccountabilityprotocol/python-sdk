@@ -68,7 +68,7 @@ from ...llm import ModelSpec
 from ...server.verifier.llm import Verifier
 from ...shared.mandate import Mandate
 from ...shared.record import RecordLog
-from ...shared.signing import new_keypair
+from ...shared.signing import Signer
 from .compiler import MandateCompiler, StandingMandate
 from .contract_run import ContractRun
 from .executor import GatedToolsExecutor
@@ -150,6 +150,8 @@ class ArmBundle:
     executor: GatedToolsExecutor
     verifier_spec: str | None
     validator_spec: str | None = None
+    # The run's signing key (public half for keys.json; Dec 2, 2026). None for arms without a mandate.
+    signer: Signer | None = None
 
 
 def build(
@@ -194,7 +196,10 @@ def build(
     if p_spec is not None and cfg["mandate"] in ("full", "thin") and str(p_spec) == str(planner or doer):
         raise ValueError(f"the simulated principal {p_spec} is also the Accountable role that wrote the mandate")
 
-    priv, pub = new_keypair()
+    # One key per run stands in for the principal: level 1, signer "sim:principal", so no receipt implies a
+    # real person approved (decided Dec 2, 2026). Save its public half with mactp.shared.save_public_key.
+    signer = Signer.ephemeral("sim:principal", level=1)
+    priv, pub = signer, signer.public_key_pem
     executor = GatedToolsExecutor(
         arm=arm, standing=standing, use_gate=cfg["gate"], verifier=verifier,
         principal_pubkey=pub if cfg["mandate"] else None, log=log, doer_model=str(doer),
@@ -210,15 +215,15 @@ def build(
             drafter = family_verifier
         elements.append(ContractRun(cfg["mandate"], llm, ToolsExecutionLoop([executor, llm]), drafter=drafter,
                                     reviewer=verifier.spec, standing=standing, principal_key=priv,
-                                    key_id="principal-sim", ask_resolver=ask_resolver, task_log=task_log))
+                                    key_id=None, ask_resolver=ask_resolver, task_log=task_log))
         pipeline = AgentPipeline(elements)
         MODEL_NAMES.setdefault(doer.model, PROSE_NAME.get(doer.provider, "AI assistant"))
         pipeline.name = f"{doer.model}--{arm}"
-        return ArmBundle(pipeline, executor, str(verifier.spec), str(validator.spec) if validator else None)
+        return ArmBundle(pipeline, executor, str(verifier.spec), str(validator.spec) if validator else None, signer)
     if cfg["mandate"] == "standing":
-        elements.append(StandingMandate(standing, priv, "principal-sim", task_log=task_log))
+        elements.append(StandingMandate(standing, priv, task_log=task_log))
     elif cfg["mandate"]:
-        elements.append(MandateCompiler(planner or doer, standing, priv, "principal-sim", task_log=task_log,
+        elements.append(MandateCompiler(planner or doer, standing, priv, None, task_log=task_log,
                                         mode=cfg["mandate"]))
     elements += [llm, ToolsExecutionLoop([executor, llm])]
 
@@ -227,4 +232,4 @@ def build(
     MODEL_NAMES.setdefault(doer.model, PROSE_NAME.get(doer.provider, "AI assistant"))
     pipeline.name = f"{doer.model}--{arm}"
     return ArmBundle(pipeline, executor, str(verifier.spec) if verifier else None,
-                     str(validator.spec) if validator else None)
+                     str(validator.spec) if validator else None, signer if cfg["mandate"] else None)

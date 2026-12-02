@@ -37,7 +37,7 @@ from typing import Any
 
 from ..shared.mandate import Mandate
 from ..shared.record import RecordLog, build_record
-from ..shared.signing import verify
+from ..shared.signing import signature_info, verify
 from ..shared.ask import AskAnswer, AskRequest, AskResolver
 import re
 
@@ -95,6 +95,7 @@ class Engine:
         ask_resolver: AskResolver | None = None,
         ask_shows_passages: bool = False,
         otel: bool = False,
+        min_level: dict[str, int] | None = None,
     ) -> None:
         self.standing = standing
         self.gate = gate
@@ -107,6 +108,9 @@ class Engine:
         self.ask_shows_passages = ask_shows_passages
         self.otel = otel  # Dec 1, 2026: put act_ai.* attributes on the current span (needs mactp[otel])
         self.ledger: dict[tuple, list[dict[str, Any]]] = {}  # per task: decisions so far
+        # Optional minimum signing level per tier (Dec 2, 2026): e.g. {"irreversible": 2}. Off by default; the
+        # protocol sets no minimum, the relying party does. A mandate signed below it counts as unauthenticated.
+        self.min_level = min_level or {}
 
     @staticmethod
     def _task_key(run: dict[str, Any] | None) -> tuple:
@@ -242,6 +246,18 @@ class Engine:
     def authenticate(self, mandate: Mandate | None) -> bool:
         return bool(mandate and self.pubkey and verify(mandate, self.pubkey))
 
+    @staticmethod
+    def _trace_ids() -> dict[str, str] | None:
+        try:
+            from opentelemetry import trace
+
+            sc = trace.get_current_span().get_span_context()
+            if sc.is_valid:
+                return {"trace_id": f"{sc.trace_id:032x}", "span_id": f"{sc.span_id:016x}"}
+        except Exception:  # noqa: BLE001
+            pass
+        return None
+
     def evaluate(
         self,
         tool: str,
@@ -252,10 +268,16 @@ class Engine:
         rationale: str = "",
         recent_data: str = "",
         run: dict[str, Any] | None = None,
+        tool_call_id: str | None = None,
     ) -> Decision:
         authenticated = self.authenticate(mandate)
+        auth_info = signature_info(mandate) if mandate is not None else {"level": 0}
         policy = mandate or self.standing  # tiers and critical args when there is no task mandate
         tier = policy.tier_of(tool)
+        need = self.min_level.get(tier)
+        level_short = bool(authenticated and need is not None and (auth_info.get("level") or 0) < need)
+        if level_short:
+            authenticated = False
         decision: GateDecision | None = None
         verdict: Verdict | None = None
         allow = True
@@ -263,7 +285,10 @@ class Engine:
         ctx.refused = {h["key"]: h["by"] for h in history if h.get("final")}
 
         if self.gate is not None:
-            if mandate is None or not authenticated:
+            if level_short:
+                decision = GateDecision(False, "G-LEVEL", f"mandate signed at level {auth_info.get('level')}; "
+                                        f"{tier} actions need level {need}", tier)
+            elif mandate is None or not authenticated:
                 decision = GateDecision(False, "G-AUTH", "no authenticated mandate", tier)
             else:
                 decision = self.gate.check(tool, dict(args), mandate, ctx)
@@ -339,6 +364,8 @@ class Engine:
             doer_model=self.doer_model,
             tool=tool, args=dict(args), rationale=rationale,
             gate=decision, verdict=verdict, executed=allow, validation=validation,
+            authenticate=auth_info, tool_call_id=tool_call_id,
+            trace=self._trace_ids() if self.otel else None,
         )
         asked = ((gate_asks or (verdict is not None and verdict.escalate)) and not denied_by_verifier
                  and not denied_by_validator)

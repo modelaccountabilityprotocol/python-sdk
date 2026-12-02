@@ -130,8 +130,8 @@ def compile_task_mandate(
     standing: Mandate,
     request: str,
     tool_catalog: list[dict[str, Any]],
-    principal_key: bytes,
-    key_id: str,
+    principal_key,
+    key_id: str | None = None,
     mode: str = "full",
 ) -> tuple[Mandate, dict[str, Any]]:
     """Return the signed effective mandate (standing + task) and a ``mandate_compiled`` event.
@@ -160,9 +160,12 @@ def compile_task_mandate(
     task = Mandate.from_dict({**out, "id": f"task/{abs(hash(request)) % 10**10}", "principal": standing.principal})
     relaxed = relax_grants(task, standing)
     eff = effective(standing, task)
-    sign(eff, principal_key, key_id)
+    # Compiled from the request, not written by the principal: signed with the principal's key on their
+    # behalf, under the standing mandate (decided Dec 2, 2026).
+    sign(eff, principal_key, key_id, delegated={"by": "compiler", "under": standing.ref})
     event = {
-        "event": "mandate_compiled", "mandate_ref": eff.ref, "mandate": eff.to_dict(),
+        "event": "mandate_compiled", "request": request, "standing_id": standing.id, "standing_ref": standing.ref,
+        "mandate_ref": eff.ref, "mandate": eff.to_dict(),
         "planner": str(spec), "mode": mode, "call_id": usage.call_id, "relaxed": relaxed,
         "usage": {"input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens,
                   "latency_s": usage.latency_s},

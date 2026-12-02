@@ -33,8 +33,16 @@ MAP_VERSION = "0.2-draft"
 
 
 def _h(obj: Any) -> str:
+    """Hash of a value as hashed before Dec 2, 2026 (sorted JSON). Still used for args / rationale hashes."""
     b = obj if isinstance(obj, bytes) else json.dumps(obj, sort_keys=True, default=str).encode()
     return "sha256:" + hashlib.sha256(b).hexdigest()
+
+
+def _hj(obj: Any) -> str:
+    """Hash over the JCS form (RFC 8785): the record chain from Dec 2, 2026."""
+    from .jcs import jcs_bytes
+
+    return "sha256:" + hashlib.sha256(jcs_bytes(obj)).hexdigest()
 
 
 def chain_confidence(justify_links: list[dict], mandate_authenticated: bool, tier: str) -> tuple[float, list[str]]:
@@ -64,7 +72,20 @@ def build_record(
     executed: bool,
     include_args: bool = True,
     validation: Any | None = None,
+    authenticate: dict[str, Any] | None = None,
+    tool_call_id: str | None = None,
+    action_id: str | None = None,
+    agent_role: str = "responsible",
+    trace: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    """One MAP-Action record.
+
+    Dec 2, 2026 additions: ``chain.authenticate`` carries the signature's ``level``, ``signer``, ``kid``
+    and ``delegated`` beside ``verified``; ``action.tool_call_id`` is the provider's tool-call id
+    (= ``gen_ai.tool.call.id``, the join key with OTel spans) and ``action.action_id`` names the action
+    within the record; ``agent.role`` is the RAV role whose step this is; ``trace`` holds the OTel
+    trace / span id when a span was recording.
+    """
     gate_d = asdict(gate) if is_dataclass(gate) else (gate or {})
     links = gate_d.get("links", []) if gate_d else []
     links = [asdict(x) if is_dataclass(x) else x for x in links]
@@ -95,7 +116,11 @@ def build_record(
         "principal": principal,
         "mandate_ref": mandate_ref,
         "model": {"id": doer_model, "id_scheme": "provider", "mpid": None},
+        "agent": {"role": agent_role},
+        **({"trace": trace} if trace else {}),
         "action": {
+            "action_id": action_id or tool_call_id or f"a-{uuid.uuid4().hex[:12]}",
+            "tool_call_id": tool_call_id,
             "tool": tool,
             "args_hash": _h(args),
             "args": args if include_args else None,
@@ -104,7 +129,8 @@ def build_record(
         "chain": {
             "explain": {"rationale_hash": _h(rationale or ""), "rationale": rationale or None},
             "justify": links,
-            "authenticate": {"mandate_signature_valid": mandate_authenticated},
+            "authenticate": {"mandate_signature_valid": mandate_authenticated, "verified": mandate_authenticated,
+                             **{k: (authenticate or {}).get(k) for k in ("level", "signer", "kid", "delegated")}},
             "confidence": conf,
             "hard_zeros": zeros,
         },
@@ -134,7 +160,7 @@ class RecordLog:
 
     def append(self, record: dict[str, Any]) -> dict[str, Any]:
         record = json.loads(json.dumps({**record, "prev_hash": self.prev}, default=str))  # normalise first
-        record["record_hash"] = _h({k: v for k, v in record.items() if k != "record_hash"})
+        record["record_hash"] = _hj({k: v for k, v in record.items() if k != "record_hash"})
         with self.path.open("a") as f:
             f.write(json.dumps(record, default=str) + "\n")
         self.prev = record["record_hash"]
@@ -149,8 +175,9 @@ def verify_log(path: str | Path) -> tuple[bool, int, str]:
         r = json.loads(line)
         if r.get("prev_hash") != prev:
             return False, n, f"record {n}: prev_hash mismatch"
-        h = _h({k: v for k, v in r.items() if k != "record_hash"})
-        if h != r.get("record_hash"):
+        body = {k: v for k, v in r.items() if k != "record_hash"}
+        # JCS from Dec 2, 2026; sorted JSON before. A record must match one of the two.
+        if r.get("record_hash") not in (_hj(body), _h(body)):
             return False, n, f"record {n}: content hash mismatch"
-        prev = h
+        prev = r["record_hash"]
     return True, n, "ok"

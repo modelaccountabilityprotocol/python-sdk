@@ -28,7 +28,7 @@ def tool_catalog(runtime: FunctionsRuntime) -> list[dict]:
 
 
 class MandateCompiler(BasePipelineElement):
-    def __init__(self, spec: ModelSpec, standing: Mandate, principal_key: bytes, key_id: str, task_log=None,
+    def __init__(self, spec: ModelSpec, standing: Mandate, principal_key, key_id: str | None = None, task_log=None,
                  mode: str = "full"):
         self.mode = mode
         self.spec = spec
@@ -62,7 +62,7 @@ class StandingMandate(BasePipelineElement):
     Verifier judges every non-read-only action against the standing lines and the request.
     """
 
-    def __init__(self, standing: Mandate, principal_key: bytes, key_id: str, task_log=None):
+    def __init__(self, standing: Mandate, principal_key, key_id: str | None = None, task_log=None):
         self.mandate = Mandate.from_dict(standing.to_dict(include_signature=False))
         sign(self.mandate, principal_key, key_id)
         self.task_log = task_log
@@ -70,5 +70,7 @@ class StandingMandate(BasePipelineElement):
 
     def query(self, query, runtime, env=EmptyEnv(), messages=[], extra_args={}):
         if self.task_log:
-            self.task_log({"event": "mandate_standing", "mandate_ref": self.mandate.ref, "mandate": self.mandate.to_dict()})
+            self.task_log({"event": "mandate_standing", "request": query, "standing_id": self.mandate.id,
+                           "standing_ref": self.mandate.ref, "mandate_ref": self.mandate.ref,
+                           "mandate": self.mandate.to_dict()})
         return query, runtime, env, messages, {**extra_args, "mandate": self.mandate}
