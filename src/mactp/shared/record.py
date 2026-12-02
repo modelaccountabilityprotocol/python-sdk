@@ -25,7 +25,11 @@ from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
 
-MAP_VERSION = "0.1"
+# 0.2-draft (Dec 1, 2026): the Dec 1 vocabulary. Top-level ``decision`` (allow | block | ask | escalate),
+# ``gate.decision`` instead of ``gate.allow``, verdicts authorized | prohibited | not_covered | abstain
+# (verification) or pass | fail | abstain (validation) with ``kind``, and ``resolution`` / ``resolved_by``
+# on every ask or escalation. Records written before this are 0.1; read them with ``mactp.compat.upgrade_0_1``.
+MAP_VERSION = "0.2-draft"
 
 
 def _h(obj: Any) -> str:
@@ -66,14 +70,16 @@ def build_record(
     links = [asdict(x) if is_dataclass(x) else x for x in links]
     tier = gate_d.get("tier", "consequential") if gate_d else "consequential"
     conf, zeros = chain_confidence(links, mandate_authenticated, tier) if mandate_ref else (0.0, ["no mandate"])
-    def _v(verdict):
+    def _v(verdict, kind=None):
         if verdict is None:
             return None
+        kind = kind or getattr(verdict, "kind", "verification")
         return {
             "model": verdict.model,
             "family": verdict.family,
             "mode": verdict.mode,
-            "verdict": getattr(verdict, "label", "approve" if verdict.approve else "deny"),
+            "kind": kind,
+            "verdict": verdict.verdict_as(kind) if hasattr(verdict, "verdict_as") else verdict.label,
             "reason": verdict.reason,
             "cites": verdict.cites,
             "usage": asdict(verdict.usage) if verdict.usage else None,
@@ -102,10 +108,12 @@ def build_record(
             "confidence": conf,
             "hard_zeros": zeros,
         },
-        "gate": {k: gate_d.get(k) for k in ("allow", "rule", "reason")} if gate_d else None,
+        "gate": ({"decision": gate.decision if hasattr(gate, "decision")
+                  else ("ask" if gate_d.get("ask") else "allow" if gate_d.get("allow") else "block"),
+                  "rule": gate_d.get("rule"), "reason": gate_d.get("reason")} if gate_d else None),
         "verifier": v,
         # V&V: the validation check, separate from verification (Nov 28, 2026). Absent when not run.
-        **({"validator": _v(validation)} if validation is not None else {}),
+        **({"validator": _v(validation, "validation")} if validation is not None else {}),
         "outcome": "executed" if executed else "blocked",
         "attestation": {"issuer": "self"},
         "trust_refs": [],

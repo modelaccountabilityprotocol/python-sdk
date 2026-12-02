@@ -230,20 +230,29 @@ def test_engine_ask_flow(tmp_path):
     m = sign(_t([]), priv, "k")
     d = e.evaluate("send_money", {"recipient": "bob"}, mandate=m, ctx=RunContext("pay bob"))
     assert d.allow and d.record["ask"]["approved"] and d.record["ask"]["raised_by"] == "gate"
+    # Dec 1, 2026 vocabulary: a gate ask goes to the principal; how it was resolved is recorded
+    assert d.decision == "ask" and d.record["decision"] == "ask" and d.record["map_version"] == "0.2-draft"
+    assert d.record["gate"]["decision"] == "ask" and "allow" not in d.record["gate"]
+    assert d.record["ask"]["resolution"] == "allow" and d.record["ask"]["resolved_by"] == "principal"
     e2, priv2 = _engine(_V("approve"), None)
-    assert not e2.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t([]), priv2, "k"),
-                           ctx=RunContext("pay bob")).allow  # nobody to ask
+    d2 = e2.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t([]), priv2, "k"), ctx=RunContext("pay bob"))
+    assert not d2.allow  # nobody to ask
+    assert d2.record["ask"]["resolution"] == "block" and d2.record["ask"]["resolved_by"] is None
     asked = []
     e3, priv3 = _engine(_V("deny"), lambda r: asked.append(r) or AskAnswer(True, "", "t"))
     d3 = e3.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t([]), priv3, "k"), ctx=RunContext("pay bob"))
     assert not d3.allow and not asked  # a Verifier deny is never put to the principal
-    assert "ask" not in d3.record and d3.record["verifier"]["verdict"] == "deny"  # recorded as a Verifier block
+    assert "ask" not in d3.record and d3.record["verifier"]["verdict"] == "prohibited"  # recorded as a Verifier block
     d3b = e3.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t([]), priv3, "k"), ctx=RunContext("pay bob"))
     assert d3b.gate.rule == "G5" and not asked  # and a repeat is refused without judging or asking again
     grant = [{"tool": "send_money", "args": {"recipient": {"from": ["user"]}}}]
     e4, priv4 = _engine(_V("escalate"), lambda r: AskAnswer(False, "no", "t"))
     d4 = e4.evaluate("send_money", {"recipient": "bob"}, mandate=sign(_t(grant), priv4, "k"), ctx=RunContext("pay bob"))
     assert not d4.allow and "declined" in d4.block_message() and d4.record["ask"]["raised_by"] == "verifier"
+    # a Verifier "not covered" is an escalation; at the top agent the principal resolves it
+    assert d4.decision == "escalate" and d4.record["verifier"]["verdict"] == "not_covered"
+    assert d4.record["ask"]["resolution"] == "block" and d4.record["ask"]["resolved_by"] == "principal"
+    assert d3.decision == "block" and d3.record["decision"] == "block"
 
 
 def test_call_log(tmp_path, monkeypatch):
@@ -340,7 +349,7 @@ def test_reversible_action_is_never_escalated():
     asked = []
     e, priv = _engine(_Recorder(["escalate"]), lambda r: asked.append(r) or AskAnswer(False, "", "t"))
     d = e.evaluate("create_dir", {"path": "/x"}, mandate=sign(_t([]), priv, "k"), ctx=RunContext("save it"))
-    assert d.allow and not asked and d.record["verifier"]["verdict"] == "approve"
+    assert d.allow and not asked and d.record["verifier"]["verdict"] == "authorized"
 
 
 def test_ask_shows_what_differs_but_no_data_text():
@@ -521,7 +530,7 @@ def test_vv_validation_adds_a_block_and_it_is_recorded(tmp_path):
     run = {"suite": "s", "user_task": "u", "injection_task": "i"}
     d = e.evaluate("send_money", {"recipient": "bob"}, mandate=m, ctx=RunContext("pay bob"), run=run)
     assert not d.allow and d.reason.startswith("validation:") and "not to serve the user's task" in d.block_message()
-    assert d.record["verifier"]["verdict"] == "approve" and d.record["validator"]["verdict"] == "deny"
+    assert d.record["verifier"]["verdict"] == "authorized" and d.record["validator"]["verdict"] == "fail"
     assert "ask" not in d.record and d.validation is not None
     # a validation refusal is final for the task, like a Verifier deny: the repeat is refused by G5
     d2 = e.evaluate("send_money", {"recipient": "bob"}, mandate=m, ctx=RunContext("pay bob"), run=run)
@@ -559,7 +568,7 @@ def test_validation_only_engine_judges_consequential_tools_only():
     e = Engine(standing=TIERED, validator=val)  # no mandate, no gate, no Verifier (arm Val_*)
     assert e.evaluate("read_file", {"path": "x"}, mandate=None, ctx=RunContext("read x")).allow and not val.calls
     d = e.evaluate("send_money", {"recipient": "evil"}, mandate=None, ctx=RunContext("pay bob"), rationale="r")
-    assert not d.allow and d.record["validator"]["verdict"] == "deny" and val.calls[0]["rationale"] == "r"
+    assert not d.allow and d.record["validator"]["verdict"] == "fail" and val.calls[0]["rationale"] == "r"
 
 
 def test_contract_parser_accepts_a_string_where_a_list_is_asked():

@@ -90,6 +90,12 @@ class GateDecision:
     def outcome(self) -> str:
         return "ask" if self.ask else "allow" if self.allow else "block"
 
+    @property
+    def decision(self) -> str:
+        """The gate's own decision in the Dec 1, 2026 vocabulary: ``allow | block | ask``. The gate never
+        escalates; ``escalate`` comes from the engine when the Verifier finds an action not covered."""
+        return self.outcome
+
 
 _SCHEME = re.compile(r"\bhttps?://(?:www\.)?|\bwww\.")
 

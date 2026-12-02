@@ -66,6 +66,7 @@ class Decision:
     record: dict[str, Any] = field(default_factory=dict)
     ask: AskAnswer | None = None
     validation: Verdict | None = None
+    decision: str = ""  # Dec 1, 2026: allow | block | ask | escalate, before any ask was resolved
 
     @property
     def outcome(self) -> str:
@@ -93,6 +94,7 @@ class Engine:
         doer_model: str = "unknown",
         ask_resolver: AskResolver | None = None,
         ask_shows_passages: bool = False,
+        otel: bool = False,
     ) -> None:
         self.standing = standing
         self.gate = gate
@@ -103,6 +105,7 @@ class Engine:
         self.doer_model = doer_model
         self.ask_resolver = ask_resolver
         self.ask_shows_passages = ask_shows_passages
+        self.otel = otel  # Dec 1, 2026: put act_ai.* attributes on the current span (needs mactp[otel])
         self.ledger: dict[tuple, list[dict[str, Any]]] = {}  # per task: decisions so far
 
     @staticmethod
@@ -223,6 +226,19 @@ class Engine:
                     break
         return out
 
+    @staticmethod
+    def _annotate_current_span(rec: dict[str, Any]) -> None:
+        """Telemetry never changes a decision: any failure here is swallowed."""
+        try:
+            from opentelemetry import trace
+
+            from ..otel import annotate_span
+            span = trace.get_current_span()
+            if span.is_recording():
+                annotate_span(span, rec)
+        except Exception:  # noqa: BLE001
+            pass
+
     def authenticate(self, mandate: Mandate | None) -> bool:
         return bool(mandate and self.pubkey and verify(mandate, self.pubkey))
 
@@ -324,8 +340,14 @@ class Engine:
             tool=tool, args=dict(args), rationale=rationale,
             gate=decision, verdict=verdict, executed=allow, validation=validation,
         )
-        if ((gate_asks or (verdict is not None and verdict.escalate)) and not denied_by_verifier
-                and not denied_by_validator):
+        asked = ((gate_asks or (verdict is not None and verdict.escalate)) and not denied_by_verifier
+                 and not denied_by_validator)
+        # The engine's decision before any ask is resolved (Dec 1, 2026). A gate ask goes straight to the
+        # principal (``ask``); a Verifier "not covered" is an ``escalate``: in a delegated agent the caller's
+        # mandate may resolve it; at the top agent, as in every run so far, it goes to the principal.
+        engine_decision = ("ask" if gate_asks else "escalate") if asked else ("allow" if allow else "block")
+        rec["decision"] = engine_decision
+        if asked:
             rec["ask"] = {
                 "raised_by": "gate" if gate_asks else "verifier",
                 "answered_by": answer.by if answer else None,
@@ -335,6 +357,9 @@ class Engine:
                 # An approval is evidence for a future amendment, never an amendment by itself:
                 # the principal must accept it in their MANDATE.md (see the mandate memo).
                 "amendment_proposal": {"grant": tool, "scope": "task"} if answer and answer.approved else None,
+                # How the ask or escalation was resolved (Dec 1, 2026). No resolver: fail closed, nobody resolved it.
+                "resolution": "allow" if allow else "block",
+                "resolved_by": "principal" if answer is not None else None,
             }
         rec["human_required"] = tier == "irreversible"
         by = ("principal" if answer is not None and not allow else "Verifier" if denied_by_verifier
@@ -352,8 +377,10 @@ class Engine:
         })
         if self.log is not None:
             rec = self.log.append(rec)
+        if self.otel:
+            self._annotate_current_span(rec)
 
-        return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation)
+        return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation, engine_decision)
 
 
 __all__ = ["BLOCK_PREFIX", "Decision", "Engine"]

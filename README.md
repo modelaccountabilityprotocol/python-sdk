@@ -21,6 +21,18 @@ The protocol is MAP; `mactp` is the package, import and (later) command name. Th
 
 Import rule (role separation): `shared` imports no role; `server` (V) imports neither `client` (A) nor `principal` (P); `principal` and `client` import neither. The package boundary is the trust boundary (tested in `tests/test_core.py`).
 
+## Record vocabulary (Dec 1, 2026)
+
+Records are written as `map_version: "0.2-draft"`:
+
+- `decision` (top level): the engine's decision before any ask is resolved, `allow | block | ask | escalate`. `ask` goes straight to the principal; `escalate` (a Verifier "not covered") can be resolved by a calling agent's mandate and reaches the principal at the top agent. Every ask or escalation records `ask.resolution` (`allow | block`) and `ask.resolved_by` (`principal`, or null when nobody could be asked: fail closed).
+- `gate.decision`: the gate's own `allow | block | ask`.
+- `verifier` / `validator`: `kind` is `verification` (verdict `authorized | prohibited | not_covered | abstain`) or `validation` (verdict `pass | fail | abstain`). The prompts still ask for approve / deny / escalate, so `prohibited` also covers "the mandate is silent" until a four-label prompt separates them.
+
+Records written before Dec 1, 2026 are `map_version: "0.1"` and stay as written (they are hash-chained receipts). Read any record with `mactp.compat.read_record`, which returns a 0.2-draft view of a 0.1 record (`upgraded_from`, `legacy_labels`); verify the hash chain on the original file.
+
+OpenTelemetry: `mactp.otel.attributes_for(record)` gives the `act_ai.*` span attributes (`map-spec/otel/attributes.md`); `annotate_span(span, record)` sets them and adds the `act_ai.gate.decision` event for a blocked, asked or escalated action. `Engine(..., otel=True)` annotates the current span after every decision (`pip install 'mactp[otel]'`); telemetry never changes a decision.
+
 ## Install
 
 ```bash

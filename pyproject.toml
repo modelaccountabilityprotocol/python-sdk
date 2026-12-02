@@ -10,6 +10,7 @@ dependencies = ["pyyaml>=6", "cryptography>=42"]
 [project.optional-dependencies]
 llm = ["anthropic>=0.47", "openai>=1.59", "google-genai>=1.15"]
 agentdojo = []  # expects the benchmark's own agentdojo in the environment
+otel = ["opentelemetry-api>=1.30"]
 dev = ["pytest>=8"]
 
 [project.urls]
