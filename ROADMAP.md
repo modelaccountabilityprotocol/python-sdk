@@ -1,0 +1,107 @@
+# mactp roadmap
+
+*Working draft, December 7, 2026.*
+
+`mactp` is the Python SDK for MAP. This file says what each release contains, which scenarios it supports and what you can do with it. Releases are weekly and follow the MAP 0.2 conformance levels; the protocol side (spec, schemas, validator) is planned in [map-spec's ROADMAP](https://github.com/modelaccountabilityprotocol/map-spec/blob/main/ROADMAP.md). Organized the way MCP's Python SDK keys its roadmap to spec revisions.
+
+**Conformance levels** (defined in MAP 0.2): 1 one agent, sequential tool calls; 2 parallel tool calls within one agent; 3 delegation (call and return); 4 parallel branches and joins. A release blocks any action under a mandate feature it does not support yet, and records why.
+
+## At a glance
+
+| Release | Level | Included | Scenarios | What you can do |
+|---|---|---|---|---|
+| 0.1.0 (today) | 1, in benchmarks | Engine, gate G0–G5, LLM Verifier, signing, records, audit, AgentDojo integration | L2, L3 inside AgentDojo / AgentDyn | Reproduce the EXP-01 runs; sign mandates; audit a run; gate tools in your own loop by calling `Engine.evaluate` |
+| 0.2.0 | 1 | Guard API, versioned serializers, text-first mandates, CLI, repo scaffolding | Any Python agent loop you control | Write MANDATE.md in plain words, sign it, wrap your tool loop, check receipts with `mactp verify-log` and `map-validate` |
+| 0.2.1 | 1 | LangGraph middleware, four-label Verifier | L2 injected payee, L3 spoofed amendment | Add accountability to an existing `create_agent` with one middleware; escalations pause for the user |
+| 0.2.2 | 2 | Parallel calls, amendments | L4 not covered → escalate, L5 spend cap | Turn the user's approvals into signed amendments; run agents that call tools in parallel |
+| 0.2.3 | 3 | `guard.delegate`, child mandates, digest links | L6 delegation chain | Supervisor with subagents; a child's authority only narrows; one receipt for the whole run |
+| 0.2.4 | 4 | Parallel branches, DAG verification | Fan-out research with joins | Verify a multi-agent run from the root; see the call graph |
+| Coding profile | 1+ | Path and command constraints, Claude Code hook, file store | L1 fix the failing test | Keep a coding agent inside the task's files and commands |
+
+Scenario names (L1–L7) are from the demo ladder; each becomes a self-checking example in `examples/` (below).
+
+## Where things live
+
+- **Package:** `src/mactp/` with `shared` (protocol: mandates, signing, records), `server` (gate, Verifier, engine), `client` (Accountable role: compiler, contract; Guard from 0.2.0), `principal` (who answers asks), `cli` (from 0.2.0).
+- **Framework adapters:** `src/mactp/integrations/<host>/`, each behind an optional extra (`pip install 'mactp[langgraph]'`), import-guarded so the core needs no framework. Today: `integrations/agentdojo` (extra `agentdojo`). MCP's SDK has no framework adapters (frameworks ship their own MCP adapters); MAP keeps them in the SDK while the protocol is new (decided Nov 18), and any of them can move out later.
+- **Examples:** `examples/`, a uv workspace member with its own `pyproject.toml` (not published), depending on `mactp` from the workspace. One folder per scenario, each self-checking against its expected decisions by offline replay, listed in `examples/manifest.toml` and run in CI by `tests/examples/`. Framework and benchmark dependencies live in the examples' `pyproject.toml`, not the SDK's. Modelled on MCP's `examples/stories/`.
+- **Schemas:** `schema/`, MAP schemas copied from `map-spec` at a pinned commit (`schema/PINNED.json`: commit and sha256). Tests check that records and mandates the SDK writes validate against them, and run the spec's conformance fixtures.
+- **Experiments** stay outside (private `actai/experiments`); they depend on `mactp` the same way the examples do.
+
+## 0.1.0 (current)
+
+`main` at 7f92f15 (Dec 2), pushed to the private remote; 65 tests.
+
+- [x] MANDATE.md: parse, standing levels that only narrow (`merge_standing`), `effective()`
+- [x] Signing: detached JWS over JCS, `kid` = JWK thumbprint, `signer` URI, levels, `keys.json`
+- [x] Gate G0–G5 (`equals`, `one_of`, `max`, `from`; call budgets; provenance; refused repeats)
+- [x] Verifier (LLM): verification and validation modes; family recorded for the independence rule
+- [x] `Engine.evaluate`: authenticate, gate, Verifier, ask the principal, record; per-task ledger
+- [x] Accountable role: compiler; task contract (A drafts, V reviews, P signs; two-phase)
+- [x] Principal stand-ins: `DenyAll`, `ApproveAll`, `SimulatedPrincipal`
+- [x] Records `0.2-draft`, hash-chained, `verify_log`; `compat` reads 0.1 records
+- [x] OTel annotations (`act_ai.*`); run audit (`python -m mactp.audit`)
+- [x] AgentDojo / AgentDyn integration (EXP-01)
+
+Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI, PyPI.
+
+## 0.2.0: Level 1 core (week 2)
+
+**Library**
+- [ ] Version-free evidence object; serializers by version (`0.2-draft` = today's writer, unchanged, for the experiments; `0.2` = the new record); `Engine(record_version=...)`
+- [ ] ULID `record_id`, `issued_at`; step identity fields with defaults (`agent_id`, `seq`, `prev`)
+- [ ] Guard API: `start(request, mandate)`, `before(tool, args)`, `after(tool, output)`; in-memory run state; store interface
+- [ ] Block mandate features not yet supported (child mandates, amendments, coding constraints), recorded as unsupported
+- [ ] Parser for the fixed phrasings; text-first mandates compile to a derived, signed authority section
+- [ ] CLI: `mactp init`, `mactp mandate sign | verify | show`, `mactp verify-log`, `mactp audit`
+- [ ] EXP-01 replay unchanged (offline tests, gate replay, record diff ignoring ids and timestamps)
+
+**Repository (aligned with MCP's Python SDK)**
+- [ ] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log)
+- [ ] `tests/examples/` runs every example in the manifest
+- [ ] `schema/` with `PINNED.json`; validation tests against it; spec fixtures as conformance tests
+- [ ] CI (`.github/workflows`): tests, examples, schema pin check
+- [ ] `VERSIONING.md` (semver; what a minor may change while 0.x) and `RELEASE.md` (weekly release steps; release notes state the conformance level)
+
+## 0.2.1: LangGraph, one agent (week 3)
+
+- [ ] `integrations/langgraph`: middleware (`wrap_tool_call` → Guard; escalate → `interrupt()`); extra `mactp[langgraph]`
+- [ ] Verifier prompt v2 with four labels (`authorized | prohibited | not_covered | abstain`); v1 kept for experiment arms
+- [ ] Examples L2 (injected payee) and L3 (spoofed amendment) on AgentDojo banking, recorded tool outputs, `expected.yaml`
+
+## 0.2.2: Level 2 (week 4)
+
+- [ ] Parallel tool calls: one record per step with `actions[]`, or a per-agent lock
+- [ ] Amendments: `Engine.amend(signed_mandate)`, `mactp mandate amend`
+- [ ] Examples L4 (not covered → escalate) and L5 (spend cap)
+
+## 0.2.3: Level 3, delegation (week 5)
+
+- [ ] `guard.delegate(agent, task, grants)` → child guard; `attenuate()`, narrowing check; child signed by the delegating agent; chain verification to the principal; escalation up the chain
+- [ ] LangGraph subagents called as tools; the child's run context built from the delegate call, not shared state
+- [ ] Example L6
+
+## 0.2.4: Level 4 (week 6)
+
+- [ ] One lane per branch; budgets split across branches; joins cite children by digest
+- [ ] `mactp verify-log` walks the DAG from the root
+
+## Coding profile
+
+- [ ] `path_glob`, `command.prefix` in the gate, with escape tests
+- [ ] File-backed run store with locking (hooks run one process per call)
+- [ ] `mactp gate` and `mactp hook claude-code <event>`; Claude Code hooks `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`
+- [ ] Example L1; OpenCode plugin after
+
+## Later
+
+- [ ] Cedar backend for the authority section
+- [ ] Normalizers (OpenAI Chat / Responses, Anthropic, Gemini, MCP)
+- [ ] Adapters: MCP gateway, OpenAI Agents SDK, CrewAI, Google ADK
+- [ ] Verifier API server; `docs/` site with tested snippets (MCP's `docs_src` pattern)
+- [ ] PyPI release (check the package name first)
+
+## Before going public
+
+- [ ] `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `AGENTS.md`
+- [ ] Public API defined (`__all__`), provisional APIs marked

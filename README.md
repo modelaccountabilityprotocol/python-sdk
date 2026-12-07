@@ -8,6 +8,8 @@ The protocol is MAP; `mactp` is the package, import and (later) command name. Th
 
 > Status: 0.1.0, pre-release. APIs will change. Not yet on PyPI.
 
+What each release contains, which scenarios it supports and what you can do with it: [ROADMAP.md](ROADMAP.md). The protocol side is in [map-spec's ROADMAP](https://github.com/modelaccountabilityprotocol/map-spec/blob/main/ROADMAP.md).
+
 ## Layout
 
 | Package | Role | What's in it |
