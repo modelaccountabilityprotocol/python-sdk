@@ -51,7 +51,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [x] Version-free evidence object (`mactp.shared.evidence`); serializers by version (`SERIALIZERS`, `serialize(ev, version)`); `Engine(record_version=...)`, default `0.2-draft`. Done Dec 7: records identical to before (checked on every engine record in the SDK tests, masking only the random signing key and OTel trace ids); SDK, EXP-01-dyn, EXP-01 and EXP-01-swarm offline tests pass
 - [ ] `0.2` serializer (the MAP 0.2 record), once the 0.2 spec is written
 - [ ] ULID `record_id`, `issued_at`; step identity fields with defaults (`agent_id`, `seq`, `prev`)
-- [ ] Guard API: `start(request, mandate)`, `before(tool, args)`, `after(tool, output)`; in-memory run state; store interface
+- [ ] Guard API: `start(request, mandate)`, `before(tool, args)` writes the call, `after(tool, output | error)` writes its outcome (`succeeded / failed / uncertain / not_run`, output digest); in-memory run state; store interface. Recovery (open calls become `uncertain`) needs a store that survives a restart
 - [ ] Block mandate features not yet supported (child mandates, amendments, coding constraints), recorded as unsupported
 - [ ] Parser for the fixed phrasings; text-first mandates compile to a derived, signed authority section
 - [ ] CLI: `mactp init`, `mactp mandate sign | verify | show`, `mactp verify-log`, `mactp audit`
