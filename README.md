@@ -91,6 +91,8 @@ else:
     return d.block_message()
 ```
 
+Records are built in two steps: `mactp.shared.evidence(...)` collects what happened, and `serialize(ev, version)` writes it as one `map_version` (default `0.2-draft`; `Engine(record_version=...)` picks it). `build_record(...)` does both.
+
 ## Test
 
 ```bash

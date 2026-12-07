@@ -36,7 +36,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..shared.mandate import Mandate
-from ..shared.record import RecordLog, build_record
+from ..shared.evidence import evidence as collect_evidence
+from ..shared.record import MAP_VERSION, SERIALIZERS, RecordLog, serialize
 from ..shared.signing import signature_info, verify
 from ..shared.ask import AskAnswer, AskRequest, AskResolver
 import re
@@ -96,6 +97,7 @@ class Engine:
         ask_shows_passages: bool = False,
         otel: bool = False,
         min_level: dict[str, int] | None = None,
+        record_version: str = MAP_VERSION,
     ) -> None:
         self.standing = standing
         self.gate = gate
@@ -111,6 +113,11 @@ class Engine:
         # Optional minimum signing level per tier (Dec 2, 2026): e.g. {"irreversible": 2}. Off by default; the
         # protocol sets no minimum, the relying party does. A mandate signed below it counts as unauthenticated.
         self.min_level = min_level or {}
+        # Record format (Dec 6, 2026): the engine collects version-free evidence; a serializer writes it as
+        # this map_version. Experiments pin "0.2-draft". One log holds one version.
+        if record_version not in SERIALIZERS:
+            raise ValueError(f"no serializer for map_version {record_version!r}; known: {sorted(SERIALIZERS)}")
+        self.record_version = record_version
 
     @staticmethod
     def _task_key(run: dict[str, Any] | None) -> tuple:
@@ -356,7 +363,7 @@ class Engine:
         else:
             reason = "needs the principal's approval and no one could be asked"
 
-        rec = build_record(
+        ev = collect_evidence(
             run=run or {},
             principal=policy.principal,
             mandate_ref=mandate.ref if mandate else None,
@@ -373,9 +380,9 @@ class Engine:
         # principal (``ask``); a Verifier "not covered" is an ``escalate``: in a delegated agent the caller's
         # mandate may resolve it; at the top agent, as in every run so far, it goes to the principal.
         engine_decision = ("ask" if gate_asks else "escalate") if asked else ("allow" if allow else "block")
-        rec["decision"] = engine_decision
+        ev.decision = engine_decision
         if asked:
-            rec["ask"] = {
+            ev.ask = {
                 "raised_by": "gate" if gate_asks else "verifier",
                 "answered_by": answer.by if answer else None,
                 "approved": answer.approved if answer else False,
@@ -388,7 +395,8 @@ class Engine:
                 "resolution": "allow" if allow else "block",
                 "resolved_by": "principal" if answer is not None else None,
             }
-        rec["human_required"] = tier == "irreversible"
+        ev.human_required = tier == "irreversible"
+        rec = serialize(ev, self.record_version)
         by = ("principal" if answer is not None and not allow else "Verifier" if denied_by_verifier
               else "Validator" if denied_by_validator
               else "no one to ask" if not allow and (gate_asks or (verdict is not None and verdict.escalate))

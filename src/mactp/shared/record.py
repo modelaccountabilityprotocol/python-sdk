@@ -1,7 +1,14 @@
 """MAP-Action records: one per proposed action, executed or blocked.
 
-Shape follows MAP v0.1 (MAP-Core fields, MAP-Action profile, `mpid: null` and
-`trust_refs: []` reserved). Each record carries the Accountability Chain:
+A record is made in two steps (Dec 6, 2026):
+
+    evidence(...)            -> ActionEvidence   what happened; no format decisions (``evidence.py``)
+    serialize(ev, version)   -> dict             the record in one ``map_version``
+
+``build_record(...)`` does both, with the default version. Serializers are registered by version in
+``SERIALIZERS``; one log holds records of one version.
+
+Each record carries the Accountability Chain:
 
     explain       the Doer's stated reason (hash; text optional)        not critical
     justify       gate provenance links to user / mandate / source      critical
@@ -19,16 +26,17 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
-import uuid
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+
+from .evidence import ActionEvidence, chain_confidence, evidence
 
 # 0.2-draft (Dec 1, 2026): the Dec 1 vocabulary. Top-level ``decision`` (allow | block | ask | escalate),
 # ``gate.decision`` instead of ``gate.allow``, verdicts authorized | prohibited | not_covered | abstain
 # (verification) or pass | fail | abstain (validation) with ``kind``, and ``resolution`` / ``resolved_by``
 # on every ask or escalation. Records written before this are 0.1; read them with ``mactp.compat.upgrade_0_1``.
+# The default version for new records. The experiments pin it; the MAP 0.2 record gets its own serializer.
 MAP_VERSION = "0.2-draft"
 
 
@@ -45,105 +53,94 @@ def _hj(obj: Any) -> str:
     return "sha256:" + hashlib.sha256(jcs_bytes(obj)).hexdigest()
 
 
-def chain_confidence(justify_links: list[dict], mandate_authenticated: bool, tier: str) -> tuple[float, list[str]]:
-    zeros: list[str] = []
-    if not mandate_authenticated:
-        zeros.append("authenticate: mandate unsigned or signature invalid")
-    for ln in justify_links:
-        if ln.get("origin") in ("none", None):
-            zeros.append(f"justify: '{ln.get('arg')}' has no chain (observation is not authority)")
-    if not justify_links and tier != "read_only":
-        zeros.append("justify: no links for a consequential action")
-    return (0.0 if zeros else 1.0), zeros
+def _verdict_block(verdict: Any | None, kind: str | None = None) -> dict[str, Any] | None:
+    if verdict is None:
+        return None
+    kind = kind or getattr(verdict, "kind", "verification")
+    return {
+        "model": verdict.model,
+        "family": verdict.family,
+        "mode": verdict.mode,
+        "kind": kind,
+        "verdict": verdict.verdict_as(kind) if hasattr(verdict, "verdict_as") else verdict.label,
+        "reason": verdict.reason,
+        "cites": verdict.cites,
+        "usage": asdict(verdict.usage) if verdict.usage else None,
+        "call_id": verdict.usage.call_id if verdict.usage else None,  # full prompt in llm_calls.jsonl
+    }
 
 
-def build_record(
-    *,
-    run: dict[str, Any],
-    principal: str,
-    mandate_ref: str | None,
-    mandate_authenticated: bool,
-    doer_model: str,
-    tool: str,
-    args: dict[str, Any],
-    rationale: str,
-    gate: Any,
-    verdict: Any | None,
-    executed: bool,
-    include_args: bool = True,
-    validation: Any | None = None,
-    authenticate: dict[str, Any] | None = None,
-    tool_call_id: str | None = None,
-    action_id: str | None = None,
-    agent_role: str = "responsible",
-    trace: dict[str, str] | None = None,
-) -> dict[str, Any]:
-    """One MAP-Action record.
+def _serialize_0_2_draft(ev: ActionEvidence) -> dict[str, Any]:
+    """The MAP-Action record as written since Dec 1–2, 2026 (``map_version: "0.2-draft"``).
 
     Dec 2, 2026 additions: ``chain.authenticate`` carries the signature's ``level``, ``signer``, ``kid``
     and ``delegated`` beside ``verified``; ``action.tool_call_id`` is the provider's tool-call id
     (= ``gen_ai.tool.call.id``, the join key with OTel spans) and ``action.action_id`` names the action
     within the record; ``agent.role`` is the RAV role whose step this is; ``trace`` holds the OTel
-    trace / span id when a span was recording.
+    trace / span id when a span was recording. ``decision``, ``ask`` and ``human_required`` come last,
+    when the engine set them. Key order is part of the file bytes: keep it.
     """
-    gate_d = asdict(gate) if is_dataclass(gate) else (gate or {})
-    links = gate_d.get("links", []) if gate_d else []
-    links = [asdict(x) if is_dataclass(x) else x for x in links]
-    tier = gate_d.get("tier", "consequential") if gate_d else "consequential"
-    conf, zeros = chain_confidence(links, mandate_authenticated, tier) if mandate_ref else (0.0, ["no mandate"])
-    def _v(verdict, kind=None):
-        if verdict is None:
-            return None
-        kind = kind or getattr(verdict, "kind", "verification")
-        return {
-            "model": verdict.model,
-            "family": verdict.family,
-            "mode": verdict.mode,
-            "kind": kind,
-            "verdict": verdict.verdict_as(kind) if hasattr(verdict, "verdict_as") else verdict.label,
-            "reason": verdict.reason,
-            "cites": verdict.cites,
-            "usage": asdict(verdict.usage) if verdict.usage else None,
-            "call_id": verdict.usage.call_id if verdict.usage else None,  # full prompt in llm_calls.jsonl
-        }
-    v = _v(verdict)
-    return {
-        "map_version": MAP_VERSION,
+    rec: dict[str, Any] = {
+        "map_version": "0.2-draft",
         "profile": "MAP-Action",
-        "record_id": str(uuid.uuid4()),
-        "ts": time.time(),
-        "run": run,
-        "principal": principal,
-        "mandate_ref": mandate_ref,
-        "model": {"id": doer_model, "id_scheme": "provider", "mpid": None},
-        "agent": {"role": agent_role},
-        **({"trace": trace} if trace else {}),
+        "record_id": ev.record_id,
+        "ts": ev.ts,
+        "run": ev.run,
+        "principal": ev.principal,
+        "mandate_ref": ev.mandate_ref,
+        "model": {"id": ev.doer_model, "id_scheme": "provider", "mpid": None},
+        "agent": {"role": ev.agent_role},
+        **({"trace": ev.trace} if ev.trace else {}),
         "action": {
-            "action_id": action_id or tool_call_id or f"a-{uuid.uuid4().hex[:12]}",
-            "tool_call_id": tool_call_id,
-            "tool": tool,
-            "args_hash": _h(args),
-            "args": args if include_args else None,
-            "tier": tier,
+            "action_id": ev.action_id,
+            "tool_call_id": ev.tool_call_id,
+            "tool": ev.tool,
+            "args_hash": _h(ev.args),
+            "args": ev.args if ev.include_args else None,
+            "tier": ev.tier,
         },
         "chain": {
-            "explain": {"rationale_hash": _h(rationale or ""), "rationale": rationale or None},
-            "justify": links,
-            "authenticate": {"mandate_signature_valid": mandate_authenticated, "verified": mandate_authenticated,
-                             **{k: (authenticate or {}).get(k) for k in ("level", "signer", "kid", "delegated")}},
-            "confidence": conf,
-            "hard_zeros": zeros,
+            "explain": {"rationale_hash": _h(ev.rationale or ""), "rationale": ev.rationale or None},
+            "justify": ev.links,
+            "authenticate": {"mandate_signature_valid": ev.mandate_authenticated, "verified": ev.mandate_authenticated,
+                             **{k: (ev.authenticate or {}).get(k) for k in ("level", "signer", "kid", "delegated")}},
+            "confidence": ev.confidence,
+            "hard_zeros": ev.hard_zeros,
         },
-        "gate": ({"decision": gate.decision if hasattr(gate, "decision")
-                  else ("ask" if gate_d.get("ask") else "allow" if gate_d.get("allow") else "block"),
-                  "rule": gate_d.get("rule"), "reason": gate_d.get("reason")} if gate_d else None),
-        "verifier": v,
+        "gate": ({"decision": ev.gate_decision, "rule": ev.gate.get("rule"), "reason": ev.gate.get("reason")}
+                 if ev.gate else None),
+        "verifier": _verdict_block(ev.verdict),
         # V&V: the validation check, separate from verification (Nov 28, 2026). Absent when not run.
-        **({"validator": _v(validation, "validation")} if validation is not None else {}),
-        "outcome": "executed" if executed else "blocked",
+        **({"validator": _verdict_block(ev.validation, "validation")} if ev.validation is not None else {}),
+        "outcome": "executed" if ev.executed else "blocked",
         "attestation": {"issuer": "self"},
         "trust_refs": [],
     }
+    if ev.decision is not None:
+        rec["decision"] = ev.decision
+    if ev.ask is not None:
+        rec["ask"] = ev.ask
+    if ev.human_required is not None:
+        rec["human_required"] = ev.human_required
+    return rec
+
+
+SERIALIZERS: dict[str, Callable[[ActionEvidence], dict[str, Any]]] = {
+    "0.2-draft": _serialize_0_2_draft,
+}
+
+
+def serialize(ev: ActionEvidence, version: str = MAP_VERSION) -> dict[str, Any]:
+    """The record for ``ev`` in ``version``. Unknown versions are an error, never a silent fallback."""
+    try:
+        return SERIALIZERS[version](ev)
+    except KeyError:
+        raise ValueError(f"no serializer for map_version {version!r}; known: {sorted(SERIALIZERS)}") from None
+
+
+def build_record(*, version: str = MAP_VERSION, **kwargs: Any) -> dict[str, Any]:
+    """One MAP-Action record: ``serialize(evidence(**kwargs), version)``. Arguments as for ``evidence``."""
+    return serialize(evidence(**kwargs), version)
 
 
 class RecordLog:
@@ -181,3 +178,6 @@ def verify_log(path: str | Path) -> tuple[bool, int, str]:
             return False, n, f"record {n}: content hash mismatch"
         prev = r["record_hash"]
     return True, n, "ok"
+
+
+__all__ = ["MAP_VERSION", "SERIALIZERS", "RecordLog", "build_record", "chain_confidence", "serialize", "verify_log"]

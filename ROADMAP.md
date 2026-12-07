@@ -48,7 +48,8 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 ## 0.2.0: Level 1 core (week 2)
 
 **Library**
-- [ ] Version-free evidence object; serializers by version (`0.2-draft` = today's writer, unchanged, for the experiments; `0.2` = the new record); `Engine(record_version=...)`
+- [x] Version-free evidence object (`mactp.shared.evidence`); serializers by version (`SERIALIZERS`, `serialize(ev, version)`); `Engine(record_version=...)`, default `0.2-draft`. Done Dec 7: records identical to before (checked on every engine record in the SDK tests, masking only the random signing key and OTel trace ids); SDK, EXP-01-dyn, EXP-01 and EXP-01-swarm offline tests pass
+- [ ] `0.2` serializer (the MAP 0.2 record), once the 0.2 spec is written
 - [ ] ULID `record_id`, `issued_at`; step identity fields with defaults (`agent_id`, `seq`, `prev`)
 - [ ] Guard API: `start(request, mandate)`, `before(tool, args)`, `after(tool, output)`; in-memory run state; store interface
 - [ ] Block mandate features not yet supported (child mandates, amendments, coding constraints), recorded as unsupported
