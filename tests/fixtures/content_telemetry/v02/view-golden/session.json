@@ -1,0 +1,143 @@
+{
+  "document_type": "session",
+  "schema_version": "1.0",
+  "conformance_level": "citation",
+  "session_id": "4a1286ce-eca6-5e4a-b75b-922a5520c1f4",
+  "agent_id": "agent.example.com",
+  "started_at": "2026-12-07T03:40:03Z",
+  "ended_at": "2026-12-07T03:40:07Z",
+  "events": [
+    {
+      "id": "42301750-6657-58fe-8eb3-d0e68a86080d",
+      "type": "content_grounded",
+      "timestamp": "2026-12-07T03:40:03Z",
+      "content_id": "map:call:01M8N8KHJG00000000000000ZA:a1",
+      "data": {
+        "scope": "turn",
+        "chars_ingested": 5,
+        "content_hash": "sha256:0f13a61347cf65d8de1ea36c471f98167889843b520534d9c3472f18c0fa4964",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
+            "ref": "https://records.example.com/r/01M8N8KJHR00000000000000ZB",
+            "digest": "sha256:b68003f0043ee875d75d82f8c2267840cb29f99bdf98bd943da4dc6bd75fde67"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fc3c3d65-c266-5886-adb1-7b3009c30967",
+      "type": "content_grounded",
+      "timestamp": "2026-12-07T03:40:03Z",
+      "content_id": "map:call:01M8N8KHJG00000000000000ZA:a1",
+      "data": {
+        "scope": "turn",
+        "chars_ingested": 22,
+        "content_hash": "sha256:5488b036f43dca672fa2b95bf5dbb2a3674f433a2d051c5003fbe5eb0ef115cc",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
+            "ref": "https://records.example.com/r/01M8N8KJHR00000000000000ZB",
+            "digest": "sha256:b68003f0043ee875d75d82f8c2267840cb29f99bdf98bd943da4dc6bd75fde67"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0f6e7820-2a80-5fbb-91e4-7ab3703125f1",
+      "type": "content_grounded",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "content_id": "map:call:01M8N8KKH000000000000000ZC:a1",
+      "data": {
+        "scope": "turn",
+        "content_hash": "sha256:fdab965448e0d66d68ca5c75efa143a98767c5d4c14c5f769e3b97a947b02bea",
+        "media_type": "application/json",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
+            "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+          }
+        ]
+      }
+    },
+    {
+      "id": "6201649e-cc2f-55e4-a766-68490886855a",
+      "type": "content_grounded",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "content_id": "map:call:01M8N8KNFG00000000000000ZE:a1",
+      "data": {
+        "scope": "turn",
+        "content_hash": "sha256:74cf9996efe56cd1e4a0fd493720dbe8837bfe74eb6d7e969c3644af6ee576d0",
+        "media_type": "application/json",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
+            "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+          }
+        ]
+      }
+    },
+    {
+      "id": "06e1a1e9-ee8d-5079-b769-059a65d88ddf",
+      "type": "content_cited",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "output_id": "out-1",
+      "content_id": "map:call:01M8N8KKH000000000000000ZC:a1",
+      "data": {
+        "citation_type": "unclassified",
+        "content_hash": "sha256:fdab965448e0d66d68ca5c75efa143a98767c5d4c14c5f769e3b97a947b02bea",
+        "excerpt_hash": "sha256:cffc10e84e5713b3416a79b3206969c4b31c13485ee7fe9c801c7f281b8033b4",
+        "excerpt_chars": 37,
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
+            "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0f648061-0545-58a6-814f-4cd048962034",
+      "type": "content_cited",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "output_id": "out-1",
+      "content_id": "map:call:01M8N8KNFG00000000000000ZE:a1",
+      "data": {
+        "citation_type": "unclassified",
+        "content_hash": "sha256:74cf9996efe56cd1e4a0fd493720dbe8837bfe74eb6d7e969c3644af6ee576d0",
+        "excerpt_hash": "sha256:982223dec1af624fe2646cd2a802f5dd8aba17752a14b23064716dedeaa3cc6e",
+        "excerpt_chars": 41,
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
+            "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a3494a2f-525a-5159-81be-894d0d9759d1",
+      "type": "content_cited",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "output_id": "out-1",
+      "content_id": "map:call:01M8N8KNFG00000000000000ZE:a1",
+      "data": {
+        "citation_type": "unclassified",
+        "content_hash": "sha256:74cf9996efe56cd1e4a0fd493720dbe8837bfe74eb6d7e969c3644af6ee576d0",
+        "excerpt_hash": "sha256:982223dec1af624fe2646cd2a802f5dd8aba17752a14b23064716dedeaa3cc6e",
+        "excerpt_chars": 41,
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
+            "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+          }
+        ]
+      }
+    }
+  ]
+}

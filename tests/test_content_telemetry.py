@@ -242,3 +242,153 @@ def test_cli_rejects_invalid_input(tmp_path):
     pytest.importorskip("map_validate")  # input checks need map-validate
     bad = FIX / "dangling-presentation-ref.jsonl"
     assert spur_main(["view", "--events", str(bad), "--out", str(tmp_path)]) == 1
+
+
+# --- MAP 0.2 records --------------------------------------------------------------------
+
+V02 = FIX / "v02"  # copied from map-spec fixtures/draft/logs/valid (Dec 8, 2026)
+
+
+def _log(name):
+    return load_events(str(V02 / f"{name}.jsonl"))
+
+
+def _view02(records, events=(), **kw):
+    return build_view(list(events), records, ViewOptions(agent_id="agent.example.com",
+                                                         record_base_url="https://records.example.com/r/", **kw))
+
+
+def test_v02_records_alone_give_grounding_and_citations():
+    recs = _log("l1-pay-bill")
+    [sess] = _view02(recs).sessions
+    types = [e["type"] for e in sess["events"]]
+    assert types.count("content_grounded") == 4      # bill (2 excerpts), payment, transactions
+    assert types.count("content_cited") == 3         # one per citation in the answer
+    assert sess["conformance_level"] == "citation"
+    answer = recs[-1]
+    cited = [e for e in sess["events"] if e["type"] == "content_cited"]
+    assert {e["output_id"] for e in cited} == {answer["output"]["output_ref"]}
+    for e in cited:
+        [ev] = e["data"]["evidence"]
+        assert ev["scheme"] == "https://modelaccountabilityprotocol.io/map/0.2"
+        assert ev["ref"].endswith(answer["record_id"])
+
+
+def test_v02_request_and_mandate_are_not_content():
+    recs = _log("l1-pay-bill")
+    [sess] = _view02(recs).sessions
+    ids = {e.get("content_id") for e in sess["events"]}
+    assert not any(":request" in (i or "") or ":mandate" in (i or "") for i in ids)
+
+
+def test_v02_tool_results_get_call_based_content_ids():
+    recs = _log("l1-pay-bill")
+    view = _view02(recs)
+    derived = view.report["derived_content_ids"]
+    assert all(d["content_id"].startswith("map:call:") for d in derived)
+    assert len({(d["record_id"], d["source_id"]) for d in derived}) == len(derived)
+
+
+def test_v02_served_records_are_redacted_by_default_and_digests_match():
+    recs = _log("l1-pay-bill")
+    view = _view02(recs)
+    pay = view.records[recs[2]["record_id"]]
+    assert pay["redacted"] and all("value" not in a for a in pay["actions"][0]["arguments"])
+    assert all("text" not in c for r in view.records.values() for c in r.get("chunks") or [])
+    [sess] = view.sessions
+    for e in sess["events"]:
+        for ev in e["data"].get("evidence", []):
+            rid = ev["ref"].rsplit("/", 1)[1]
+            assert ev["digest"] == record_digest(view.records[rid])
+
+
+def test_v02_full_privacy_serves_records_unchanged():
+    recs = _log("l1-pay-bill")
+    view = _view02(recs, default_privacy="full")
+    assert all(view.records[r["record_id"]] == r for r in recs)
+
+
+def test_v02_agent_tier_not_reported_by_default():
+    recs = _log("l4-join")
+    view = _view02(recs)
+    skipped = {(s["record_id"], s["chunk_id"]) for s in view.report["skipped_tiers"] if s["tier"] == "agent"}
+    brief = recs[-1]
+    assert {(brief["record_id"], c["chunk_id"]) for c in brief["chunks"]} <= skipped
+
+
+def test_v02_findings_from_weights_and_attribution():
+    recs = _log("l1-pay-bill")
+    view = _view02(recs)
+    kinds = {m["type"] for m in view.measurements}
+    assert {"evidence_weights", "citation_verified", "content_attributed"} <= kinds
+    assert all(m["data"]["verdict"] == "consistent" for m in view.measurements if m["type"] == "citation_verified")
+    assert view.report["findings"] == []
+    # support from content the answer never cited is a finding
+    ans = json.loads(json.dumps(recs[-1]))
+    ans["citations"] = [c for c in ans["citations"] if c["source_id"] != "payment"]
+    view = _view02(recs[:-1] + [ans])
+    found = {(f["type"], f.get("chunk_id")) for f in view.report["findings"]}
+    assert ("content_attributed", "payment.c1") in found
+
+
+def test_v02_refuting_attribution_is_a_finding():
+    recs = _log("l1-pay-bill")
+    ans = json.loads(json.dumps(recs[-1]))
+    edge = ans["extensions"]["attribution"]["runs"][0]["edges"][0]
+    edge.update(stance="refutes", contribution=0)
+    view = _view02(recs[:-1] + [ans])
+    verdicts = {f.get("verdict") for f in view.report["findings"] if f["type"] == "citation_verified"}
+    assert "refuted" in verdicts
+    assert any(f["type"] == "content_contested" for f in view.report["findings"])
+
+
+def test_v02_without_attribution_has_weights_only():
+    recs = _log("l1-pay-bill")
+    ans = json.loads(json.dumps(recs[-1]))
+    del ans["extensions"]
+    ans["evidence_weights"] = ans["evidence_weights"][:1]
+    view = _view02(recs[:-1] + [ans])
+    assert {m["type"] for m in view.measurements} == {"evidence_weights"}
+
+
+def test_v02_event_stream_citations_win():
+    recs = _log("l1-pay-bill")
+    ans = recs[-1]
+    ev = {"map_version": "0.1", "event_id": "host-cite-1", "type": "content_cited", "timestamp": ans["issued_at"],
+          "observer": "agent", "session_id": ans["step"]["run_id"], "output_id": ans["output"]["output_ref"],
+          "content_id": "doc-1", "data": {"usage": "quote"}}
+    view = _view02(recs, [ev])
+    [sess] = view.sessions
+    cited = [e for e in sess["events"] if e["type"] == "content_cited"]
+    assert len(cited) == 1 and cited[0]["data"]["citation_type"] == "direct_quote"
+    assert view.report["citations_from_events"] == [{"record_id": ans["record_id"], "output_id": ans["output"]["output_ref"]}]
+
+
+def test_v02_mixed_versions_refused():
+    with pytest.raises(ValueError):
+        _view02(_log("l1-pay-bill") + [RECORD])
+
+
+def test_v02_view_matches_golden():
+    view = _view02(_log("l1-pay-bill") + [])
+    gdir = V02 / "view-golden"
+    [sess] = view.sessions
+    assert sess == json.loads((gdir / "session.json").read_text("utf-8"))
+    assert view.findings() == json.loads((gdir / "findings.json").read_text("utf-8"))
+
+
+def test_v02_view_is_ct_conformant():
+    for name in ("l1-pay-bill", "l4-join"):
+        for sess in _view02(_log(name)).sessions:
+            assert ct_violations(sess) == []
+
+
+def test_v02_cli(tmp_path, capsys):
+    rc = spur_main(["view", "--records", str(V02 / "l1-pay-bill.jsonl"), "--agent-id", "agent.example.com",
+                    "--record-base-url", "https://records.example.com/r/", "--out", str(tmp_path)])
+    assert rc == 0
+    assert len(list((tmp_path / "ct").glob("session-*.json"))) == 1
+    assert len(list((tmp_path / "records").glob("*.json"))) == 7
+    assert spur_main(["derive", "--records", str(V02 / "l1-pay-bill.jsonl")]) == 0
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
+    assert any(m["type"] == "evidence_weights" for m in lines)

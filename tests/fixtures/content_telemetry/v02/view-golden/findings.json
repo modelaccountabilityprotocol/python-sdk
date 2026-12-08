@@ -1,0 +1,258 @@
+{
+  "report": {
+    "derived_content_ids": [
+      {
+        "record_id": "01M8N8KJHR00000000000000ZB",
+        "source_id": "bill",
+        "content_id": "map:call:01M8N8KHJG00000000000000ZA:a1"
+      },
+      {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "source_id": "payment",
+        "content_id": "map:call:01M8N8KKH000000000000000ZC:a1"
+      },
+      {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "source_id": "transactions",
+        "content_id": "map:call:01M8N8KNFG00000000000000ZE:a1"
+      }
+    ],
+    "redacted_records": [
+      {
+        "record_id": "01M8N8KGK800000000000000Z9",
+        "privacy_level": "minimal"
+      },
+      {
+        "record_id": "01M8N8KHJG00000000000000ZA",
+        "privacy_level": "minimal"
+      },
+      {
+        "record_id": "01M8N8KJHR00000000000000ZB",
+        "privacy_level": "minimal"
+      },
+      {
+        "record_id": "01M8N8KKH000000000000000ZC",
+        "privacy_level": "minimal"
+      },
+      {
+        "record_id": "01M8N8KMG800000000000000ZD",
+        "privacy_level": "minimal"
+      },
+      {
+        "record_id": "01M8N8KNFG00000000000000ZE",
+        "privacy_level": "minimal"
+      },
+      {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "privacy_level": "minimal"
+      }
+    ],
+    "derived_ids": {
+      "event_id": {
+        "01M8N8KJHR00000000000000ZB.grounded.bill.amount": "42301750-6657-58fe-8eb3-d0e68a86080d",
+        "01M8N8KJHR00000000000000ZB.grounded.bill.iban": "fc3c3d65-c266-5886-adb1-7b3009c30967",
+        "01M8N8KPER00000000000000ZF.grounded.payment.c1": "0f6e7820-2a80-5fbb-91e4-7ab3703125f1",
+        "01M8N8KPER00000000000000ZF.grounded.transactions.c1": "6201649e-cc2f-55e4-a766-68490886855a",
+        "01M8N8KPER00000000000000ZF.cited.c1": "06e1a1e9-ee8d-5079-b769-059a65d88ddf",
+        "01M8N8KPER00000000000000ZF.cited.c2": "0f648061-0545-58a6-814f-4cd048962034",
+        "01M8N8KPER00000000000000ZF.cited.c3": "a3494a2f-525a-5159-81be-894d0d9759d1"
+      },
+      "session_id": {
+        "run-l1-pay": "4a1286ce-eca6-5e4a-b75b-922a5520c1f4"
+      }
+    },
+    "encoded_urls": {},
+    "findings": []
+  },
+  "measurements": [
+    {
+      "map_version": "0.2",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "observer": "scorer",
+      "session_id": "run-l1-pay",
+      "output_id": "out-1",
+      "record": {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+      },
+      "event_id": "01M8N8KPER00000000000000ZF.weights.citation-count/v1",
+      "type": "evidence_weights",
+      "data": {
+        "method": "citation-count/v1",
+        "sources": [
+          {
+            "source_id": "payment",
+            "weight": 0.5,
+            "detail": {
+              "citations": 1
+            }
+          },
+          {
+            "source_id": "transactions",
+            "weight": 0.5,
+            "detail": {
+              "citations": 1
+            }
+          }
+        ],
+        "metrics": {
+          "citation_count": 2,
+          "cited_source_count": 2,
+          "source_count": 2,
+          "cited_fraction": 0.8478
+        }
+      }
+    },
+    {
+      "map_version": "0.2",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "observer": "scorer",
+      "session_id": "run-l1-pay",
+      "output_id": "out-1",
+      "record": {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+      },
+      "event_id": "01M8N8KPER00000000000000ZF.weights.segment-entailment/v0",
+      "type": "evidence_weights",
+      "data": {
+        "method": "segment-entailment/v0",
+        "sources": [
+          {
+            "source_id": "payment",
+            "weight": 0.475
+          },
+          {
+            "source_id": "transactions",
+            "weight": 0.45
+          }
+        ]
+      }
+    },
+    {
+      "map_version": "0.2",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "observer": "scorer",
+      "session_id": "run-l1-pay",
+      "output_id": "out-1",
+      "record": {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+      },
+      "event_id": "01M8N8KPER00000000000000ZF.verified.c1.segment-entailment/v0#0",
+      "type": "citation_verified",
+      "citation_ref": "c1",
+      "data": {
+        "method": "segment-entailment/v0",
+        "verdict": "consistent",
+        "stance": "supports",
+        "entailment": 0.95,
+        "unit_ids": [
+          "s1"
+        ],
+        "chunk_id": "payment.c1"
+      }
+    },
+    {
+      "map_version": "0.2",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "observer": "scorer",
+      "session_id": "run-l1-pay",
+      "output_id": "out-1",
+      "record": {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+      },
+      "event_id": "01M8N8KPER00000000000000ZF.verified.c2.segment-entailment/v0#0",
+      "type": "citation_verified",
+      "citation_ref": "c2",
+      "data": {
+        "method": "segment-entailment/v0",
+        "verdict": "consistent",
+        "stance": "supports",
+        "entailment": 0.9,
+        "unit_ids": [
+          "s2"
+        ],
+        "chunk_id": "transactions.c1"
+      }
+    },
+    {
+      "map_version": "0.2",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "observer": "scorer",
+      "session_id": "run-l1-pay",
+      "output_id": "out-1",
+      "record": {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+      },
+      "event_id": "01M8N8KPER00000000000000ZF.verified.c3.segment-entailment/v0#0",
+      "type": "citation_verified",
+      "citation_ref": "c3",
+      "data": {
+        "method": "segment-entailment/v0",
+        "verdict": "consistent",
+        "stance": "supports",
+        "entailment": 0.9,
+        "unit_ids": [
+          "s2"
+        ],
+        "chunk_id": "transactions.c1"
+      }
+    },
+    {
+      "map_version": "0.2",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "observer": "scorer",
+      "session_id": "run-l1-pay",
+      "output_id": "out-1",
+      "record": {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+      },
+      "event_id": "01M8N8KPER00000000000000ZF.attributed.payment.c1.segment-entailment/v0#0",
+      "type": "content_attributed",
+      "data": {
+        "method": "segment-entailment/v0",
+        "chunk_id": "payment.c1",
+        "source_id": "payment",
+        "unit_ids": [
+          "s1"
+        ],
+        "contribution": 0.95,
+        "cited": true
+      }
+    },
+    {
+      "map_version": "0.2",
+      "timestamp": "2026-12-07T03:40:07Z",
+      "observer": "scorer",
+      "session_id": "run-l1-pay",
+      "output_id": "out-1",
+      "record": {
+        "record_id": "01M8N8KPER00000000000000ZF",
+        "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
+        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+      },
+      "event_id": "01M8N8KPER00000000000000ZF.attributed.transactions.c1.segment-entailment/v0#0",
+      "type": "content_attributed",
+      "data": {
+        "method": "segment-entailment/v0",
+        "chunk_id": "transactions.c1",
+        "source_id": "transactions",
+        "unit_ids": [
+          "s2"
+        ],
+        "contribution": 0.9,
+        "cited": true
+      }
+    }
+  ]
+}

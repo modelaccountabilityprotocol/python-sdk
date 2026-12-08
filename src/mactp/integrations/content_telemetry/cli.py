@@ -1,7 +1,8 @@
-"""mactp-ct: the Content Telemetry 1.0 (SPUR) view of MAP 0.1 data (was `map-spur` in map-validate).
+"""mactp-ct: the Content Telemetry 1.0 (SPUR) view of MAP data (was `map-spur` in map-validate).
 
+    mactp-ct view --records LOG.jsonl... --out DIR [options]             # MAP 0.2: records carry citations
     mactp-ct view --events EVENTS.jsonl --records REC.json... --out DIR [options]
-    mactp-ct view --records REC.json... --assert-ingestion --out DIR [options]
+    mactp-ct view --records REC.json... --assert-ingestion --out DIR [options]   # MAP 0.1, records only
     mactp-ct derive --records REC.json... [--events EVENTS.jsonl]
 
 `view` writes, under DIR:
@@ -10,7 +11,11 @@
                              (redacted where the paired CT turn requires it)
     findings.json            MAP measurement events and the projection report
 
-`derive` prints the MAP measurement events for the records as JSON Lines.
+`derive` prints the MAP measurement events for the records as JSON Lines (for 0.2 records: the
+findings from evidence_weights and, when present, the attribution extension).
+
+A .jsonl file given to --records is a MAP 0.2 log (one record per line). One run of the tool takes
+records of one map_version.
 
 Inputs are validated with map-validate first when it is installed (else they are not checked). Exit status: 0 ok, 1 invalid
 input, 2 usage or I/O error.
@@ -40,13 +45,17 @@ def _dump(path: Path, obj) -> None:
 
 def _inputs(args) -> tuple[list[dict], list[dict]] | None:
     events = [e for p in (args.events or []) for e in load_events(p)]
-    records = [json.loads(Path(p).read_text("utf-8")) for p in (args.records or [])]
+    records, origin = [], []  # a .jsonl file is a MAP 0.2 log: one record per line
+    for p in args.records or []:
+        docs = load_events(p) if p.endswith(".jsonl") else [json.loads(Path(p).read_text("utf-8"))]
+        records += docs
+        origin += [p] * len(docs)
     try:
         from map_validate import validate, validate_stream
     except ImportError:  # map-validate is optional: without it inputs are not checked
         return events, records
     bad = [f"events: {f}" for f in validate_stream(events)]
-    for p, r in zip(args.records or [], records):
+    for p, r in zip(origin, records):
         bad += [f"{p}: {f}" for f in validate(r, "record")]
     if bad:
         print("invalid input:", *bad, sep="\n  ", file=sys.stderr)
@@ -61,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("derive", help="print MAP measurement events for records")
     for p in (v, d):
         p.add_argument("--events", action="append", help="MAP events (.jsonl or JSON array); repeatable")
-        p.add_argument("--records", nargs="*", help="MAP record files")
+        p.add_argument("--records", nargs="*", help="MAP record files (.json), or MAP 0.2 logs (.jsonl)")
         p.add_argument("--record-base-url", default="https://records.invalid/r/",
                        help="record refs are this + record_id (default: %(default)s)")
     v.add_argument("--out", required=True, help="output directory")
@@ -88,6 +97,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "derive":
         cited = [e for e in events if e["type"] == "content_cited"]
         for r in records:
+            if r.get("map_version") == "0.2":
+                from .v02 import derive_findings
+                from .view import citation_type
+                for m in derive_findings(r, record_ref(r, args.record_base_url), citation_type):
+                    print(json.dumps(m, ensure_ascii=False))
+                continue
             ctx = r.get("context", {})
             cits = [c for c in cited if (c.get("session_id"), c["output_id"]) ==
                     (ctx.get("session_id"), ctx.get("output_id"))]

@@ -46,8 +46,23 @@ def _r(x: float) -> float:
 
 
 def record_digest(record: dict) -> str:
-    """SHA-256 over the record's JCS form (MAP 0.1 §11.1, CT data.evidence)."""
+    """The record's digest for CT ``data.evidence``: SHA-256 over its JCS form (MAP 0.1 §11.1); for
+    0.2 records without ``attestation.signature`` (SPEC-0.2-draft §2)."""
+    if record.get("map_version") == "0.2" and "signature" in (record.get("attestation") or {}):
+        record = {**record, "attestation": {k: v for k, v in record["attestation"].items() if k != "signature"}}
     return "sha256:" + hashlib.sha256(jcs_bytes(record)).hexdigest()
+
+
+def _is_02(record: dict) -> bool:
+    return record.get("map_version") == "0.2"
+
+
+def ctx_of(record: dict) -> dict:
+    """Join keys (session, turn, output) for a record of either version."""
+    if _is_02(record):
+        from .v02 import ctx_of as ctx02
+        return ctx02(record)
+    return record.get("context", {})
 
 CT_SCHEMA_VERSION = "1.0"
 CT_EVIDENCE_SCHEME = "https://modelaccountabilityprotocol.io/map/0.1"
@@ -126,6 +141,9 @@ def citation_type(usage: str | None) -> str:
 
 def redact(record: dict) -> dict:
     """The redacted form (SPEC §7): no claim or chunk text, everything else kept."""
+    if _is_02(record):
+        from .v02 import redact as redact02
+        return redact02(record)
     r = copy.deepcopy(record)
     r["redacted"] = True
     for c in r["claims"]:
@@ -316,7 +334,9 @@ def _privacy_for(turn_id, turns: dict, record: dict | None, default: str) -> str
 
 
 def _evidence_entry(served: dict, base_url: str) -> dict:
-    return {"scheme": CT_EVIDENCE_SCHEME, "ref": base_url + served["record_id"],
+    from .v02 import CT_EVIDENCE_SCHEME_02
+    scheme = CT_EVIDENCE_SCHEME_02 if _is_02(served) else CT_EVIDENCE_SCHEME
+    return {"scheme": scheme, "ref": base_url + served["record_id"],
             "digest": record_digest(served)}
 
 
@@ -324,8 +344,19 @@ def build_view(events: list[dict], records: list[dict], opts: ViewOptions | None
     opts = opts or ViewOptions()
     view = View()
     rep: dict[str, Any] = defaultdict(list)
+    versions = {r.get("map_version", "0.1") for r in records}
+    if len(versions) > 1:
+        raise ValueError(f"records of more than one map_version: {sorted(versions)}; export them separately")
+    is_02 = versions == {"0.2"}
     events = sorted(events, key=lambda e: e["timestamp"])
-    if opts.assert_ingestion:
+    if is_02:
+        # 0.2 records state what was in context and what the output cites: events come from them.
+        from .v02 import records_to_events
+        synth, notes = records_to_events(records, events, opts.include_tiers)
+        events = sorted(events + synth, key=lambda e: e["timestamp"])
+        for k, v in notes.items():
+            rep[k] = v
+    elif opts.assert_ingestion:
         events = sorted(events + _ingestion_from_records(records), key=lambda e: e["timestamp"])
 
     # turn privacy, from turn events (turn_completed wins over turn_started)
@@ -340,7 +371,7 @@ def build_view(events: list[dict], records: list[dict], opts: ViewOptions | None
     rec_by_output: dict[tuple, dict] = {}
     rec_by_turn: dict[tuple, list[dict]] = defaultdict(list)
     for rec in records:
-        ctx = rec.get("context", {})
+        ctx = ctx_of(rec)
         sid, tid = ctx.get("session_id"), ctx.get("turn_id")
         level = _privacy_for((sid, tid), turns, rec, opts.default_privacy)
         served = rec
@@ -358,9 +389,13 @@ def build_view(events: list[dict], records: list[dict], opts: ViewOptions | None
         if ev["type"] == "content_cited":
             cited_by_output[(ev.get("session_id"), ev["output_id"])].append(ev)
     for rec in view.records.values():
-        ctx = rec.get("context", {})
+        ctx = ctx_of(rec)
         cits = cited_by_output.get((ctx.get("session_id"), ctx.get("output_id")), [])
-        view.measurements += derive_measurements(rec, record_ref(rec, opts.record_base_url), cits)
+        if is_02:
+            from .v02 import derive_findings
+            view.measurements += derive_findings(rec, record_ref(rec, opts.record_base_url), citation_type)
+        else:
+            view.measurements += derive_measurements(rec, record_ref(rec, opts.record_base_url), cits)
     derived = {m["event_id"] for m in view.measurements}
     view.measurements += [e for e in events if e["type"] not in CT_TYPE and e["event_id"] not in derived]
 
@@ -387,8 +422,8 @@ def build_view(events: list[dict], records: list[dict], opts: ViewOptions | None
     for ev in (e for e in events if e["type"] in CT_TYPE):
         override = ev.get("bindings", {}).get("ct", {}).get("event_id")
         event_ids[(ev.get("session_id"), ev["event_id"])] = override or cid(ev["event_id"], "event_id")
-    session_ids = {r["context"]["session_id"]: r["bindings"]["ct"]["session_id"] for r in records
-                   if r.get("bindings", {}).get("ct", {}).get("session_id") and "session_id" in r.get("context", {})}
+    session_ids = {ctx_of(r)["session_id"]: r["bindings"]["ct"]["session_id"] for r in records
+                   if r.get("bindings", {}).get("ct", {}).get("session_id") and "session_id" in ctx_of(r)}
 
     def eid(session, ref: str) -> str:
         return event_ids.get((session, ref)) or cid(ref, "event_id")
@@ -419,7 +454,7 @@ def build_view(events: list[dict], records: list[dict], opts: ViewOptions | None
 
     rep["findings"] = [{"event_id": m["event_id"], "type": m["type"],
                         **({"citation_ref": m["citation_ref"]} if "citation_ref" in m else {}),
-                        **{k: m["data"][k] for k in ("verdict", "chunk_id", "claim_ids") if k in m["data"]}}
+                        **{k: m["data"][k] for k in ("verdict", "chunk_id", "claim_ids", "unit_ids", "method") if k in m["data"]}}
                        for m in view.measurements
                        if (m["type"] == "citation_verified" and m["data"]["verdict"] != "consistent")
                        or (m["type"] == "content_attributed" and not m["data"].get("cited"))
@@ -471,7 +506,7 @@ def _project_event(ev, eid, turns, rec_by_output, rec_by_turn, opts, rep) -> dic
                                           "reason": f"CT §6.4: {data['provenance']} requires cached {str(pairing).lower()}"})
         cands = (rec_by_turn.get((sid, ev.get("turn_id")), []) if data["scope"] == "turn" or ev.get("turn_id")
                  else [r for (s, _), rs in rec_by_turn.items() if s == sid for r in rs])
-        evidence_from = [r for r in cands if h and any(c["content_hash"] == h for c in r["chunks"])]
+        evidence_from = [r for r in cands if h and any(c["content_hash"] == h for c in r.get("chunks") or [])]
     elif t == "content_cited":
         ct_data = {"citation_type": citation_type(data.get("usage"))}
         for k in ("position", "content_hash", "excerpt_hash", "excerpt_chars", "excerpt_tokens", "media_type"):
