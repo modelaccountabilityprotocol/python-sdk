@@ -1,0 +1,292 @@
+{
+  "map_version": "0.1",
+  "record_id": "01JB8XQF3K7R9N2VYD4M5TZC8W",
+  "issued_at": "2026-10-14T18:04:11Z",
+  "granularity": "sentence",
+  "allocation_method": "proportional-entailment/v0",
+  "model": {
+    "provider": "anthropic",
+    "id": "claude-sonnet-4-5-20250929",
+    "id_scheme": "provider",
+    "mpid": null
+  },
+  "context": {
+    "session_id": "sess_01JB8X0001",
+    "turn_id": "turn_0007",
+    "output_id": "out_0007"
+  },
+  "output": {
+    "output_ref": "resp_7f3a#content[0]",
+    "content_hash": "sha256:3c4c5846895e781d421549542f4465a881c9ebeaf74be8b3d08fa646aa3acb22",
+    "chars": 196
+  },
+  "segments": [
+    {
+      "segment_id": "s1",
+      "output_element_id": "msg_1.p1",
+      "start": 0,
+      "end": 29,
+      "excerpt_hash": "sha256:8a8d1196d83191cd7b579d5667f433f40375fdec408a76b3f17a6ce53c851ed1",
+      "claim_ids": [],
+      "support": 0.0,
+      "unsupported_fraction": 0.0,
+      "contested_fraction": 0.0
+    },
+    {
+      "segment_id": "s2",
+      "output_element_id": "msg_1.p1",
+      "start": 30,
+      "end": 83,
+      "excerpt_hash": "sha256:e78bcc0640a73d89d8bb25612561ca9ffeaa5618f505aeb60547804134bc196d",
+      "claim_ids": [
+        "c1"
+      ],
+      "support": 0.93,
+      "unsupported_fraction": 0.0,
+      "contested_fraction": 0.0
+    },
+    {
+      "segment_id": "s3",
+      "output_element_id": "msg_1.p1",
+      "start": 84,
+      "end": 136,
+      "excerpt_hash": "sha256:a1312442028bab7c398d3aa6ca8342fdda7b44eca5eaf97258f05326a715e980",
+      "claim_ids": [
+        "c2"
+      ],
+      "support": 0.0,
+      "unsupported_fraction": 0.0,
+      "contested_fraction": 1.0
+    },
+    {
+      "segment_id": "s4",
+      "output_element_id": "msg_1.p1",
+      "start": 137,
+      "end": 196,
+      "excerpt_hash": "sha256:cd4052c52ee03380d6975c1bcf06d87cf5feaf2298b337d0df70295d9828b4c6",
+      "claim_ids": [
+        "c3"
+      ],
+      "support": 0.0,
+      "unsupported_fraction": 1.0,
+      "contested_fraction": 0.0
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "c1",
+      "type": "numeric",
+      "text": "Acme's third-quarter revenue grew 14% year over year.",
+      "claim_hash": "sha256:e78bcc0640a73d89d8bb25612561ca9ffeaa5618f505aeb60547804134bc196d",
+      "anchors": [
+        {
+          "segment_id": "s2",
+          "start": 30,
+          "end": 83
+        }
+      ],
+      "support": 0.93,
+      "unattributed": 0.07,
+      "contested": false,
+      "stance_summary": {
+        "supports": 1,
+        "qualifies": 1
+      }
+    },
+    {
+      "claim_id": "c2",
+      "type": "causal",
+      "text": "The growth was driven mainly by enterprise renewals.",
+      "claim_hash": "sha256:a1312442028bab7c398d3aa6ca8342fdda7b44eca5eaf97258f05326a715e980",
+      "anchors": [
+        {
+          "segment_id": "s3",
+          "start": 84,
+          "end": 136
+        }
+      ],
+      "support": 0.0,
+      "unattributed": 1.0,
+      "contested": true,
+      "stance_summary": {
+        "refutes": 1,
+        "insufficient": 1
+      }
+    },
+    {
+      "claim_id": "c3",
+      "type": "factual",
+      "text": "Acme also plans to open a second factory in Ohio next year.",
+      "claim_hash": "sha256:cd4052c52ee03380d6975c1bcf06d87cf5feaf2298b337d0df70295d9828b4c6",
+      "anchors": [
+        {
+          "segment_id": "s4",
+          "start": 137,
+          "end": 196
+        }
+      ],
+      "support": 0.0,
+      "unattributed": 1.0,
+      "contested": false,
+      "stance_summary": {
+        "insufficient": 1
+      }
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "src1",
+      "content_url": "https://news.example.com/acme-q3",
+      "title": "Acme Q3 results",
+      "retrieved_at": "2026-10-14T18:04:07Z",
+      "tier": "retrieved",
+      "rights": {
+        "publisher": "Example News",
+        "license": "LicenseRef-example-news-ai-terms"
+      },
+      "locators": [
+        {
+          "type": "url_citation",
+          "url": "https://news.example.com/acme-q3",
+          "title": "Acme Q3 results"
+        }
+      ],
+      "bindings": {
+        "ct": {
+          "content_telemetry_id": "6f1c2a9e-3b7d-4e21-9c55-2d8f0a4b7e13"
+        }
+      }
+    },
+    {
+      "source_id": "src2",
+      "content_url": "https://wire.example.org/acme/gewinn-übersicht",
+      "title": "Acme earnings call",
+      "retrieved_at": "2026-10-14T18:04:07Z",
+      "tier": "retrieved",
+      "rights": {
+        "publisher": "Example Wire"
+      },
+      "locators": [
+        {
+          "type": "url_citation",
+          "url": "https://wire.example.org/acme/gewinn-übersicht",
+          "title": "Acme earnings call"
+        }
+      ]
+    }
+  ],
+  "chunks": [
+    {
+      "chunk_id": "ch1",
+      "source_id": "src1",
+      "content_hash": "sha256:465b9e7dca0c8db635df6c389729a9f1b5aee7b7f4bd18cd3360837845e82532",
+      "locator": {
+        "start_char": 1200,
+        "end_char": 1295
+      },
+      "chars": 95,
+      "text": "Revenue for the third quarter rose 14 percent from a year earlier on a constant-currency basis."
+    },
+    {
+      "chunk_id": "ch2",
+      "source_id": "src2",
+      "content_hash": "sha256:66048b7b804a960484a616e5cb93487c0a8c1a15fab52676f90b875c20759638",
+      "locator": {
+        "start_char": 310,
+        "end_char": 378
+      },
+      "chars": 68,
+      "text": "Acme reported quarterly revenue up 14% versus the prior-year period."
+    },
+    {
+      "chunk_id": "ch3",
+      "source_id": "src2",
+      "content_hash": "sha256:52055657626883d3c75dbe040453e711bcba25730557c7982b5c2097e561797a",
+      "locator": {
+        "start_char": 902,
+        "end_char": 1004
+      },
+      "chars": 102,
+      "text": "Executives attributed most of the gain to new consumer subscriptions rather than enterprise contracts."
+    },
+    {
+      "chunk_id": "ch4",
+      "source_id": "src1",
+      "content_hash": "sha256:ce5f618cb7800c5dfb48aab525e4ea58de0e21ba880edb4f129eda5855199bef",
+      "locator": {
+        "start_char": 2210,
+        "end_char": 2264
+      },
+      "chars": 54,
+      "text": "The company did not comment on manufacturing capacity."
+    }
+  ],
+  "evidence": [
+    {
+      "claim_id": "c1",
+      "chunk_id": "ch1",
+      "stance": "qualifies",
+      "entailment": 0.88,
+      "contribution": 0.4522,
+      "method": "baseline-nli/0.1",
+      "usage": "paraphrase",
+      "citation_ref": "evt_cited_0001",
+      "note": "source states constant-currency growth; the claim omits the qualifier"
+    },
+    {
+      "claim_id": "c1",
+      "chunk_id": "ch2",
+      "stance": "supports",
+      "entailment": 0.93,
+      "contribution": 0.4778,
+      "method": "baseline-nli/0.1",
+      "usage": "paraphrase",
+      "citation_ref": "evt_cited_0002"
+    },
+    {
+      "claim_id": "c2",
+      "chunk_id": "ch3",
+      "stance": "refutes",
+      "entailment": 0.81,
+      "contribution": 0.0,
+      "method": "baseline-nli/0.1",
+      "citation_ref": "evt_cited_0003"
+    },
+    {
+      "claim_id": "c2",
+      "chunk_id": "ch1",
+      "stance": "insufficient",
+      "entailment": 0.12,
+      "contribution": 0.0,
+      "method": "baseline-nli/0.1"
+    },
+    {
+      "claim_id": "c3",
+      "chunk_id": "ch4",
+      "stance": "insufficient",
+      "entailment": 0.2,
+      "contribution": 0.0,
+      "method": "baseline-nli/0.1"
+    }
+  ],
+  "rollup": {
+    "support": 0.3005,
+    "unsupported_fraction": 0.3598,
+    "contested_fraction": 0.3171,
+    "claim_count": 3,
+    "source_count": 2
+  },
+  "trust_refs": [],
+  "attestation": {
+    "issuer": "self",
+    "scorer": {
+      "name": "map-baseline",
+      "version": "0.1.0"
+    }
+  },
+  "bindings": {
+    "ct": {
+      "privacy_level": "full"
+    }
+  }
+}

@@ -96,7 +96,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 
 ## Later
 
-- [ ] `integrations/content_telemetry`: export records to Content Telemetry 1.0 (SPUR), moved from `map-validate` (`spur.py`, the `map-spur` tool); extra `mactp[ct]`. Useful once `mactp` writes content records (decided Dec 7)
+- [x] `integrations/content_telemetry`: export records to Content Telemetry 1.0 (SPUR), moved from `map-validate` (`spur.py`, the `map-spur` tool); extra `mactp[ct]`. Useful once `mactp` writes content records (decided Dec 7) **Moved Dec 8** as `mactp.integrations.content_telemetry`, CLI `mactp-ct`, tests and golden output in `tests/`; output identical to `map-spur`. Still reads MAP 0.1 records: the 0.2 version (citations, `evidence_weights`, attribution extension) is the open part.
 - [ ] Cedar backend for the authority section
 - [ ] Normalizers (OpenAI Chat / Responses, Anthropic, Gemini, MCP)
 - [ ] Adapters: MCP gateway, OpenAI Agents SDK, CrewAI, Google ADK

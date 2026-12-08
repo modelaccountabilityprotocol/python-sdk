@@ -1,0 +1,255 @@
+{
+  "document_type": "session",
+  "schema_version": "1.0",
+  "conformance_level": "citation",
+  "session_id": "306977d7-61a4-5536-9ec5-2b640f5d4c29",
+  "agent_id": "agent.example.com",
+  "started_at": "2026-10-14T18:04:05Z",
+  "ended_at": "2026-10-14T18:04:30Z",
+  "events": [
+    {
+      "id": "0727e312-d237-54b3-b62d-bec959830593",
+      "type": "turn_started",
+      "timestamp": "2026-10-14T18:04:05Z",
+      "turn_id": "turn_0007",
+      "turn": {
+        "privacy_level": "full",
+        "query_text": "How did Acme do in Q3, and what's next?",
+        "query_intent": "question"
+      }
+    },
+    {
+      "id": "f7b33bcd-3e0f-5fdc-9dbe-bb698d283da9",
+      "type": "content_retrieved",
+      "timestamp": "2026-10-14T18:04:06Z",
+      "content_url": "https://news.example.com/acme-q3",
+      "source_role": "agent",
+      "content_telemetry_id": "6f1c2a9e-3b7d-4e21-9c55-2d8f0a4b7e13",
+      "license_ref": "lic_example_news_2026_q4",
+      "terms_ref": "https://news.example.com/ai-terms/v3",
+      "data": {
+        "media_type": "text",
+        "content_depth": "full"
+      }
+    },
+    {
+      "id": "66011c19-17b6-5f29-a910-c4b37d037c0c",
+      "type": "content_retrieved",
+      "timestamp": "2026-10-14T18:04:07Z",
+      "content_url": "https://wire.example.org/acme/gewinn-%C3%BCbersicht",
+      "source_role": "agent",
+      "data": {
+        "media_type": "text"
+      }
+    },
+    {
+      "id": "80c87964-b4d9-563d-90bc-318a0e45f59f",
+      "type": "content_grounded",
+      "timestamp": "2026-10-14T18:04:08Z",
+      "turn_id": "turn_0007",
+      "content_url": "https://news.example.com/acme-q3",
+      "license_ref": "lic_example_news_2026_q4",
+      "terms_ref": "https://news.example.com/ai-terms/v3",
+      "data": {
+        "scope": "turn",
+        "cached": false,
+        "provenance": "agent_fetched",
+        "chars_ingested": 95,
+        "content_hash": "sha256:465b9e7dca0c8db635df6c389729a9f1b5aee7b7f4bd18cd3360837845e82532",
+        "media_type": "text",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.1",
+            "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+            "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "2312ff86-a7be-5416-8339-9251fa8ef057",
+      "type": "content_grounded",
+      "timestamp": "2026-10-14T18:04:08Z",
+      "turn_id": "turn_0007",
+      "content_url": "https://wire.example.org/acme/gewinn-%C3%BCbersicht",
+      "data": {
+        "scope": "turn",
+        "cached": false,
+        "provenance": "agent_fetched",
+        "chars_ingested": 68,
+        "content_hash": "sha256:66048b7b804a960484a616e5cb93487c0a8c1a15fab52676f90b875c20759638",
+        "media_type": "text",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.1",
+            "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+            "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0298d236-c477-517b-bf85-64ffb2bb390c",
+      "type": "content_grounded",
+      "timestamp": "2026-10-14T18:04:08Z",
+      "turn_id": "turn_0007",
+      "content_url": "https://wire.example.org/acme/gewinn-%C3%BCbersicht",
+      "data": {
+        "scope": "turn",
+        "cached": false,
+        "provenance": "agent_fetched",
+        "chars_ingested": 102,
+        "content_hash": "sha256:52055657626883d3c75dbe040453e711bcba25730557c7982b5c2097e561797a",
+        "media_type": "text",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.1",
+            "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+            "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "d064bcd5-6e43-5950-8c47-a71da4cd1c62",
+      "type": "content_grounded",
+      "timestamp": "2026-10-14T18:04:08Z",
+      "turn_id": "turn_0007",
+      "content_url": "https://news.example.com/acme-q3",
+      "license_ref": "lic_example_news_2026_q4",
+      "terms_ref": "https://news.example.com/ai-terms/v3",
+      "data": {
+        "scope": "turn",
+        "cached": false,
+        "provenance": "agent_fetched",
+        "chars_ingested": 54,
+        "content_hash": "sha256:ce5f618cb7800c5dfb48aab525e4ea58de0e21ba880edb4f129eda5855199bef",
+        "media_type": "text",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.1",
+            "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+            "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ae6b33d3-a652-5483-b80c-89a2fa1b0535",
+      "type": "content_cited",
+      "timestamp": "2026-10-14T18:04:10Z",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "output_element_id": "msg_1.p1",
+      "content_url": "https://news.example.com/acme-q3",
+      "data": {
+        "citation_type": "paraphrase",
+        "position": "primary",
+        "content_hash": "sha256:465b9e7dca0c8db635df6c389729a9f1b5aee7b7f4bd18cd3360837845e82532",
+        "excerpt_hash": "sha256:e78bcc0640a73d89d8bb25612561ca9ffeaa5618f505aeb60547804134bc196d",
+        "excerpt_chars": 53,
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.1",
+            "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+            "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "744f88d7-d5c4-5697-8d02-f1140e77d605",
+      "type": "content_cited",
+      "timestamp": "2026-10-14T18:04:10Z",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "output_element_id": "msg_1.p1",
+      "content_url": "https://wire.example.org/acme/gewinn-%C3%BCbersicht",
+      "data": {
+        "citation_type": "direct_quote",
+        "position": "supporting",
+        "content_hash": "sha256:66048b7b804a960484a616e5cb93487c0a8c1a15fab52676f90b875c20759638",
+        "excerpt_hash": "sha256:e78bcc0640a73d89d8bb25612561ca9ffeaa5618f505aeb60547804134bc196d",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.1",
+            "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+            "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0881fe3b-1942-5fb2-b221-da3af7abddc4",
+      "type": "content_cited",
+      "timestamp": "2026-10-14T18:04:10Z",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "output_element_id": "msg_1.p1",
+      "content_url": "https://wire.example.org/acme/gewinn-%C3%BCbersicht",
+      "data": {
+        "citation_type": "paraphrase",
+        "position": "supporting",
+        "content_hash": "sha256:52055657626883d3c75dbe040453e711bcba25730557c7982b5c2097e561797a",
+        "excerpt_hash": "sha256:a1312442028bab7c398d3aa6ca8342fdda7b44eca5eaf97258f05326a715e980",
+        "evidence": [
+          {
+            "scheme": "https://modelaccountabilityprotocol.io/map/0.1",
+            "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+            "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "43089b6e-9d46-5685-920d-c9adb47698d6",
+      "type": "turn_completed",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "turn_id": "turn_0007",
+      "turn": {
+        "privacy_level": "full",
+        "response_text": "Here is what the filings say. Acme's third-quarter revenue grew 14% year over year. The growth was driven mainly by enterprise renewals. Acme also plans to open a second factory in Ohio next year.",
+        "response_tokens": 44,
+        "response_mode": "standard",
+        "model_id": "claude-sonnet-4-5-20250929"
+      }
+    },
+    {
+      "id": "7be552d3-cadc-5010-99a6-1c3f01cde6cc",
+      "type": "content_presented",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "content_url": "https://news.example.com/acme-q3",
+      "citation_id": "ae6b33d3-a652-5483-b80c-89a2fa1b0535",
+      "data": {
+        "presentation_kind": "source_reference",
+        "presentation_type": "link"
+      }
+    },
+    {
+      "id": "ff687fb4-608e-5699-8b9c-c1a2fb300405",
+      "type": "content_presented",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "content_url": "https://wire.example.org/acme/gewinn-%C3%BCbersicht",
+      "citation_id": "744f88d7-d5c4-5697-8d02-f1140e77d605",
+      "data": {
+        "presentation_kind": "source_reference",
+        "presentation_type": "link"
+      }
+    },
+    {
+      "id": "8e822231-b7fc-5f0a-a1f1-3223a854d164",
+      "type": "content_engaged",
+      "timestamp": "2026-10-14T18:04:30Z",
+      "turn_id": "turn_0007",
+      "content_url": "https://news.example.com/acme-q3",
+      "presentation_id": "7be552d3-cadc-5010-99a6-1c3f01cde6cc",
+      "data": {
+        "engagement_type": "link_click"
+      }
+    }
+  ]
+}

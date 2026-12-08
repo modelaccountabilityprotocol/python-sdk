@@ -1,0 +1,252 @@
+{
+  "report": {
+    "derived_ids": {
+      "event_id": {
+        "evt_turn_start": "0727e312-d237-54b3-b62d-bec959830593",
+        "evt_retrieve_src1": "f7b33bcd-3e0f-5fdc-9dbe-bb698d283da9",
+        "evt_retrieve_src2": "66011c19-17b6-5f29-a910-c4b37d037c0c",
+        "evt_ingest_ch1": "80c87964-b4d9-563d-90bc-318a0e45f59f",
+        "evt_ingest_ch2": "2312ff86-a7be-5416-8339-9251fa8ef057",
+        "evt_ingest_ch3": "0298d236-c477-517b-bf85-64ffb2bb390c",
+        "evt_ingest_ch4": "d064bcd5-6e43-5950-8c47-a71da4cd1c62",
+        "evt_ingest_upload": "1ddc3aeb-13bb-5090-aa6c-f107a0f58381",
+        "evt_cited_0001": "ae6b33d3-a652-5483-b80c-89a2fa1b0535",
+        "evt_cited_0002": "744f88d7-d5c4-5697-8d02-f1140e77d605",
+        "evt_cited_0003": "0881fe3b-1942-5fb2-b221-da3af7abddc4",
+        "evt_turn_done": "43089b6e-9d46-5685-920d-c9adb47698d6",
+        "evt_present_0001": "7be552d3-cadc-5010-99a6-1c3f01cde6cc",
+        "evt_present_0002": "ff687fb4-608e-5699-8b9c-c1a2fb300405",
+        "evt_engage_0001": "8e822231-b7fc-5f0a-a1f1-3223a854d164"
+      },
+      "session_id": {
+        "sess_01JB8X0001": "306977d7-61a4-5536-9ec5-2b640f5d4c29"
+      }
+    },
+    "encoded_urls": {
+      "https://wire.example.org/acme/gewinn-übersicht": "https://wire.example.org/acme/gewinn-%C3%BCbersicht"
+    },
+    "skipped": [
+      {
+        "event_id": "evt_ingest_upload",
+        "reason": "tier 'user': no content owner to report to"
+      }
+    ],
+    "findings": [
+      {
+        "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.contested.ch3",
+        "type": "content_contested",
+        "chunk_id": "ch3",
+        "claim_ids": [
+          "c2"
+        ]
+      },
+      {
+        "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.verified.evt_cited_0002",
+        "type": "citation_verified",
+        "citation_ref": "evt_cited_0002",
+        "verdict": "usage_mismatch",
+        "chunk_id": "ch2",
+        "claim_ids": [
+          "c1"
+        ]
+      },
+      {
+        "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.verified.evt_cited_0003",
+        "type": "citation_verified",
+        "citation_ref": "evt_cited_0003",
+        "verdict": "refuted",
+        "chunk_id": "ch3",
+        "claim_ids": [
+          "c2"
+        ]
+      }
+    ]
+  },
+  "measurements": [
+    {
+      "map_version": "0.1",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "observer": "scorer",
+      "session_id": "sess_01JB8X0001",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "record": {
+        "record_id": "01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+      },
+      "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.scored",
+      "type": "output_scored",
+      "data": {
+        "granularity": "sentence",
+        "allocation_method": "proportional-entailment/v0",
+        "support": 0.3005,
+        "unsupported_fraction": 0.3598,
+        "contested_fraction": 0.3171,
+        "claim_count": 3,
+        "source_count": 2
+      }
+    },
+    {
+      "map_version": "0.1",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "observer": "scorer",
+      "session_id": "sess_01JB8X0001",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "record": {
+        "record_id": "01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+      },
+      "content_url": "https://news.example.com/acme-q3",
+      "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.attributed.ch1",
+      "type": "content_attributed",
+      "data": {
+        "chunk_id": "ch1",
+        "source_id": "src1",
+        "content_hash": "sha256:465b9e7dca0c8db635df6c389729a9f1b5aee7b7f4bd18cd3360837845e82532",
+        "claim_ids": [
+          "c1"
+        ],
+        "max_entailment": 0.88,
+        "contribution": 0.4522,
+        "share": 0.1507,
+        "cited": true
+      }
+    },
+    {
+      "map_version": "0.1",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "observer": "scorer",
+      "session_id": "sess_01JB8X0001",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "record": {
+        "record_id": "01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+      },
+      "content_url": "https://wire.example.org/acme/gewinn-übersicht",
+      "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.attributed.ch2",
+      "type": "content_attributed",
+      "data": {
+        "chunk_id": "ch2",
+        "source_id": "src2",
+        "content_hash": "sha256:66048b7b804a960484a616e5cb93487c0a8c1a15fab52676f90b875c20759638",
+        "claim_ids": [
+          "c1"
+        ],
+        "max_entailment": 0.93,
+        "contribution": 0.4778,
+        "share": 0.1593,
+        "cited": true
+      }
+    },
+    {
+      "map_version": "0.1",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "observer": "scorer",
+      "session_id": "sess_01JB8X0001",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "record": {
+        "record_id": "01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+      },
+      "content_url": "https://wire.example.org/acme/gewinn-übersicht",
+      "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.contested.ch3",
+      "type": "content_contested",
+      "data": {
+        "chunk_id": "ch3",
+        "source_id": "src2",
+        "content_hash": "sha256:52055657626883d3c75dbe040453e711bcba25730557c7982b5c2097e561797a",
+        "claim_ids": [
+          "c2"
+        ],
+        "max_entailment": 0.81
+      }
+    },
+    {
+      "map_version": "0.1",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "observer": "scorer",
+      "session_id": "sess_01JB8X0001",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "record": {
+        "record_id": "01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+      },
+      "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.verified.evt_cited_0001",
+      "type": "citation_verified",
+      "citation_ref": "evt_cited_0001",
+      "data": {
+        "verdict": "consistent",
+        "claimed_usage": "paraphrase",
+        "measured_usage": "paraphrase",
+        "stance": "qualifies",
+        "entailment": 0.88,
+        "claim_ids": [
+          "c1"
+        ],
+        "chunk_id": "ch1"
+      }
+    },
+    {
+      "map_version": "0.1",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "observer": "scorer",
+      "session_id": "sess_01JB8X0001",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "record": {
+        "record_id": "01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+      },
+      "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.verified.evt_cited_0002",
+      "type": "citation_verified",
+      "citation_ref": "evt_cited_0002",
+      "data": {
+        "verdict": "usage_mismatch",
+        "claimed_usage": "quote",
+        "measured_usage": "paraphrase",
+        "stance": "supports",
+        "entailment": 0.93,
+        "claim_ids": [
+          "c1"
+        ],
+        "chunk_id": "ch2"
+      }
+    },
+    {
+      "map_version": "0.1",
+      "timestamp": "2026-10-14T18:04:11Z",
+      "observer": "scorer",
+      "session_id": "sess_01JB8X0001",
+      "turn_id": "turn_0007",
+      "output_id": "out_0007",
+      "record": {
+        "record_id": "01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "ref": "https://records.example.com/r/01JB8XQF3K7R9N2VYD4M5TZC8W",
+        "digest": "sha256:12c4a6b52b234a839f214a2bbff78a0d3ccbbd2b668086a94c2953239746ab9a"
+      },
+      "event_id": "01JB8XQF3K7R9N2VYD4M5TZC8W.verified.evt_cited_0003",
+      "type": "citation_verified",
+      "citation_ref": "evt_cited_0003",
+      "data": {
+        "verdict": "refuted",
+        "claimed_usage": "paraphrase",
+        "stance": "refutes",
+        "entailment": 0.81,
+        "claim_ids": [
+          "c2"
+        ],
+        "chunk_id": "ch3"
+      }
+    }
+  ]
+}

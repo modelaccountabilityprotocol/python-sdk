@@ -11,7 +11,11 @@ dependencies = ["pyyaml>=6", "cryptography>=42"]
 llm = ["anthropic>=0.47", "openai>=1.59", "google-genai>=1.15"]
 agentdojo = []  # expects the benchmark's own agentdojo in the environment
 otel = ["opentelemetry-api>=1.30"]
+ct = []  # Content Telemetry export: standard library only; map-validate optional for input checks
 dev = ["pytest>=8"]
+
+[project.scripts]
+mactp-ct = "mactp.integrations.content_telemetry.cli:main"
 
 [project.urls]
 Homepage = "https://modelaccountabilityprotocol.io"
