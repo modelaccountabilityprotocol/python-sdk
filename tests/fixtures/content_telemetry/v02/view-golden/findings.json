@@ -4,17 +4,17 @@
       {
         "record_id": "01M8N8KJHR00000000000000ZB",
         "source_id": "bill",
-        "content_id": "map:call:01M8N8KHJG00000000000000ZA:a1"
+        "content_id": "map:call:01M8N8KHJG00000000000000ZA:toolu_assistant_1_a1"
       },
       {
         "record_id": "01M8N8KPER00000000000000ZF",
         "source_id": "payment",
-        "content_id": "map:call:01M8N8KKH000000000000000ZC:a1"
+        "content_id": "map:call:01M8N8KKH000000000000000ZC:toolu_assistant_3_a1"
       },
       {
         "record_id": "01M8N8KPER00000000000000ZF",
         "source_id": "transactions",
-        "content_id": "map:call:01M8N8KNFG00000000000000ZE:a1"
+        "content_id": "map:call:01M8N8KNFG00000000000000ZE:toolu_assistant_5_a1"
       }
     ],
     "redacted_records": [
@@ -74,7 +74,7 @@
       "record": {
         "record_id": "01M8N8KPER00000000000000ZF",
         "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+        "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
       },
       "event_id": "01M8N8KPER00000000000000ZF.weights.citation-count/v1",
       "type": "evidence_weights",
@@ -113,7 +113,7 @@
       "record": {
         "record_id": "01M8N8KPER00000000000000ZF",
         "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+        "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
       },
       "event_id": "01M8N8KPER00000000000000ZF.weights.segment-entailment/v0",
       "type": "evidence_weights",
@@ -140,7 +140,7 @@
       "record": {
         "record_id": "01M8N8KPER00000000000000ZF",
         "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+        "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
       },
       "event_id": "01M8N8KPER00000000000000ZF.verified.c1.segment-entailment/v0#0",
       "type": "citation_verified",
@@ -165,7 +165,7 @@
       "record": {
         "record_id": "01M8N8KPER00000000000000ZF",
         "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+        "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
       },
       "event_id": "01M8N8KPER00000000000000ZF.verified.c2.segment-entailment/v0#0",
       "type": "citation_verified",
@@ -190,7 +190,7 @@
       "record": {
         "record_id": "01M8N8KPER00000000000000ZF",
         "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+        "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
       },
       "event_id": "01M8N8KPER00000000000000ZF.verified.c3.segment-entailment/v0#0",
       "type": "citation_verified",
@@ -215,7 +215,7 @@
       "record": {
         "record_id": "01M8N8KPER00000000000000ZF",
         "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+        "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
       },
       "event_id": "01M8N8KPER00000000000000ZF.attributed.payment.c1.segment-entailment/v0#0",
       "type": "content_attributed",
@@ -239,7 +239,7 @@
       "record": {
         "record_id": "01M8N8KPER00000000000000ZF",
         "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-        "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+        "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
       },
       "event_id": "01M8N8KPER00000000000000ZF.attributed.transactions.c1.segment-entailment/v0#0",
       "type": "content_attributed",

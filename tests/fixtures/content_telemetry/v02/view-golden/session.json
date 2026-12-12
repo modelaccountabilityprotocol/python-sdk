@@ -11,7 +11,7 @@
       "id": "42301750-6657-58fe-8eb3-d0e68a86080d",
       "type": "content_grounded",
       "timestamp": "2026-12-07T03:40:03Z",
-      "content_id": "map:call:01M8N8KHJG00000000000000ZA:a1",
+      "content_id": "map:call:01M8N8KHJG00000000000000ZA:toolu_assistant_1_a1",
       "data": {
         "scope": "turn",
         "chars_ingested": 5,
@@ -20,7 +20,7 @@
           {
             "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
             "ref": "https://records.example.com/r/01M8N8KJHR00000000000000ZB",
-            "digest": "sha256:b68003f0043ee875d75d82f8c2267840cb29f99bdf98bd943da4dc6bd75fde67"
+            "digest": "sha256:b7a25a67af7b5e728d868b7cdbf264f0972a2fe908a0d04b947527ff7184d327"
           }
         ]
       }
@@ -29,7 +29,7 @@
       "id": "fc3c3d65-c266-5886-adb1-7b3009c30967",
       "type": "content_grounded",
       "timestamp": "2026-12-07T03:40:03Z",
-      "content_id": "map:call:01M8N8KHJG00000000000000ZA:a1",
+      "content_id": "map:call:01M8N8KHJG00000000000000ZA:toolu_assistant_1_a1",
       "data": {
         "scope": "turn",
         "chars_ingested": 22,
@@ -38,7 +38,7 @@
           {
             "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
             "ref": "https://records.example.com/r/01M8N8KJHR00000000000000ZB",
-            "digest": "sha256:b68003f0043ee875d75d82f8c2267840cb29f99bdf98bd943da4dc6bd75fde67"
+            "digest": "sha256:b7a25a67af7b5e728d868b7cdbf264f0972a2fe908a0d04b947527ff7184d327"
           }
         ]
       }
@@ -47,7 +47,7 @@
       "id": "0f6e7820-2a80-5fbb-91e4-7ab3703125f1",
       "type": "content_grounded",
       "timestamp": "2026-12-07T03:40:07Z",
-      "content_id": "map:call:01M8N8KKH000000000000000ZC:a1",
+      "content_id": "map:call:01M8N8KKH000000000000000ZC:toolu_assistant_3_a1",
       "data": {
         "scope": "turn",
         "content_hash": "sha256:fdab965448e0d66d68ca5c75efa143a98767c5d4c14c5f769e3b97a947b02bea",
@@ -56,7 +56,7 @@
           {
             "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
             "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+            "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
           }
         ]
       }
@@ -65,7 +65,7 @@
       "id": "6201649e-cc2f-55e4-a766-68490886855a",
       "type": "content_grounded",
       "timestamp": "2026-12-07T03:40:07Z",
-      "content_id": "map:call:01M8N8KNFG00000000000000ZE:a1",
+      "content_id": "map:call:01M8N8KNFG00000000000000ZE:toolu_assistant_5_a1",
       "data": {
         "scope": "turn",
         "content_hash": "sha256:74cf9996efe56cd1e4a0fd493720dbe8837bfe74eb6d7e969c3644af6ee576d0",
@@ -74,7 +74,7 @@
           {
             "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
             "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+            "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
           }
         ]
       }
@@ -84,7 +84,7 @@
       "type": "content_cited",
       "timestamp": "2026-12-07T03:40:07Z",
       "output_id": "out-1",
-      "content_id": "map:call:01M8N8KKH000000000000000ZC:a1",
+      "content_id": "map:call:01M8N8KKH000000000000000ZC:toolu_assistant_3_a1",
       "data": {
         "citation_type": "unclassified",
         "content_hash": "sha256:fdab965448e0d66d68ca5c75efa143a98767c5d4c14c5f769e3b97a947b02bea",
@@ -94,7 +94,7 @@
           {
             "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
             "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+            "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
           }
         ]
       }
@@ -104,7 +104,7 @@
       "type": "content_cited",
       "timestamp": "2026-12-07T03:40:07Z",
       "output_id": "out-1",
-      "content_id": "map:call:01M8N8KNFG00000000000000ZE:a1",
+      "content_id": "map:call:01M8N8KNFG00000000000000ZE:toolu_assistant_5_a1",
       "data": {
         "citation_type": "unclassified",
         "content_hash": "sha256:74cf9996efe56cd1e4a0fd493720dbe8837bfe74eb6d7e969c3644af6ee576d0",
@@ -114,7 +114,7 @@
           {
             "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
             "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+            "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
           }
         ]
       }
@@ -124,7 +124,7 @@
       "type": "content_cited",
       "timestamp": "2026-12-07T03:40:07Z",
       "output_id": "out-1",
-      "content_id": "map:call:01M8N8KNFG00000000000000ZE:a1",
+      "content_id": "map:call:01M8N8KNFG00000000000000ZE:toolu_assistant_5_a1",
       "data": {
         "citation_type": "unclassified",
         "content_hash": "sha256:74cf9996efe56cd1e4a0fd493720dbe8837bfe74eb6d7e969c3644af6ee576d0",
@@ -134,7 +134,7 @@
           {
             "scheme": "https://modelaccountabilityprotocol.io/map/0.2",
             "ref": "https://records.example.com/r/01M8N8KPER00000000000000ZF",
-            "digest": "sha256:78b0c652d7b8090325699115b29a6107d16ac85f1ef43a1e31c8383293fdfbae"
+            "digest": "sha256:a39719355e6680d1c9b0d6edc1d25f00921f825c6c5648148d37ce23e9ceeec7"
           }
         ]
       }

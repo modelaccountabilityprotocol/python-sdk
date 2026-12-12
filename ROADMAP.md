@@ -1,6 +1,6 @@
 # mactp roadmap
 
-*Working draft, December 7, 2026.*
+*Working draft, December 7, 2026; 0.2.0 scope extended December 11.*
 
 `mactp` is the Python SDK for MAP. This file says what each release contains, which scenarios it supports and what you can do with it. Releases are weekly and follow the MAP 0.2 conformance levels; the protocol side (spec, schemas, validator) is planned in [map-spec's ROADMAP](https://github.com/modelaccountabilityprotocol/map-spec/blob/main/ROADMAP.md). Organized the way MCP's Python SDK keys its roadmap to spec revisions.
 
@@ -56,6 +56,17 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [ ] Parser for the fixed phrasings; text-first mandates compile to a derived, signed authority section
 - [ ] CLI: `mactp init`, `mactp mandate sign | verify | show`, `mactp verify-log`, `mactp audit`
 - [ ] EXP-01 replay unchanged (offline tests, gate replay, record diff ignoring ids and timestamps)
+
+**Decided Dec 9–11 (in 0.2.0)**
+- [ ] Authorization as the spec writes it: one `decision`, its `basis` (`rule | text | model | validation`) and `checks[]`; the gate becomes the `rule` check (G0, G2–G6, `pass`, or `defer` with rule `none`), the LLM Verifier the `text` check (or one `model` check), validation optional; the decision floor enforced in code and tested against `map-validate`
+- [ ] A call no grant covers defers to the text (with or without grants); `not_covered` / `abstain` escalate up the hierarchy (calling agent, then principal); `prohibited` blocks. The old behaviour (G1 block; no grants → block above reversible) stays only under the experiment profile and the `0.2-draft` serializer
+- [ ] Structure: standalone recorder (records without a mandate, the record-only profile); `Verifier` that checks rules and text with any model passed as a `complete()` function, reference prompts in the SDK, provider SDKs out of the core (extras); optional `validator=`; `Verifier.remote(url)` (MP-0003), also the Verifier sidecar for FreeHand / OpenCode; compiler, task contract, simulated principal and AgentDojo out of the core (integrations or `actai`)
+- [ ] OTel in one namespace, `act_ai.authorization.*` (span attributes for the decision; one `act_ai.authorization.check` event per check); mapping table and converter script for old traces
+- [ ] `action_id` unique within the run: the provider's tool-call id, else a ULID (spec §5.1, Dec 12)
+- [ ] Redaction policy in the recorder's configuration (what is written inline; hashes always), tightened by a standing mandate's `record.omit`; records list `omitted`; content kept by hash in an optional store (spec §4.6, Dec 12). The Content Telemetry exporter stops stripping records on export: it passes them through and flags one that carries more than the CT privacy level allows
+- [ ] Mandate fields as the spec defines them (Dec 12): `limits` enforced across calls (`G2`, uncertain calls count), `budgeted`, `record`; `conditions` folded into the text; `task_in_data` moves to experiment code
+- [ ] Default record version `"0.2"`; experiments keep `"0.2-draft"` (Dec 12)
+- [ ] MANDATE.md tooling: `mactp mandate draft` (generate from tool descriptions with a model; the EXP-01 capability prompt is the first recipe), beside the fixed-phrasing parser
 
 **Repository (aligned with MCP's Python SDK)**
 - [ ] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log)
