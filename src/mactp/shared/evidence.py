@@ -62,6 +62,22 @@ class ActionEvidence:
     decision: str | None = None  # allow | block | ask | escalate, before any ask was resolved
     ask: dict[str, Any] | None = None  # how an ask or escalation was raised and resolved
     human_required: bool | None = None
+    # Set by the engine for MAP 0.2 records (Dec 12, 2026). Version-free facts; the "0.2-draft" serializer
+    # ignores them, so experiment records are unchanged.
+    checks: list[dict[str, Any]] | None = None  # rule / text / model / validation checks, in order
+    basis: str | None = None  # rule | text | model | validation
+    resolution: dict[str, Any] | None = None  # how an ask or escalate was resolved
+    run_id: str | None = None
+    agent_id: str = "assistant"
+    embodiment: str = "agent"
+    step_id: str | None = None
+    issued_at: str | None = None  # RFC 3339 UTC
+    critical: list[str] | None = None  # names of the critical arguments of this call
+    user_request: str | None = None  # texts the authority links point into (for chunks and edges)
+    mandate_text: str | None = None
+    observations: list[dict[str, Any]] | None = None  # [{tool, label, text}] tool output seen so far
+    link_sources: dict[str, int] | None = None  # arg -> index in ``observations`` its source link traced to
+    enforcement_point: str = "in_process"
 
 
 def evidence(

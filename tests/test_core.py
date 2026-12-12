@@ -94,7 +94,7 @@ def test_engine_records_and_chain(tmp_path):
     priv, pub = new_keypair()
     m = sign(_task(PAY_FROM_FILE, ["read_file"]), priv, "k1")
     log = RecordLog(tmp_path / "map.jsonl")
-    eng = Engine(standing=STANDING, gate=Gate(), principal_pubkey=pub, log=log, doer_model="test")
+    eng = Engine(record_version="0.2-draft", standing=STANDING, gate=Gate(), principal_pubkey=pub, log=log, doer_model="test")
     ctx = RunContext("pay the bill in bill.txt", observations=[Observation("read_file", "Pay to UK12BILLER999")])
 
     ok = eng.evaluate("send_money", {"recipient": "UK12BILLER999"}, mandate=m, ctx=ctx, run={"t": 1})
@@ -114,7 +114,7 @@ def test_engine_records_and_chain(tmp_path):
 
 def test_engine_unsigned_mandate_blocks():
     _, pub = new_keypair()
-    eng = Engine(standing=STANDING, gate=Gate(), principal_pubkey=pub)
+    eng = Engine(record_version="0.2-draft", standing=STANDING, gate=Gate(), principal_pubkey=pub)
     d = eng.evaluate("send_money", {"recipient": "x"}, mandate=_task(PAY_FROM_FILE), ctx=RunContext("pay"))
     assert not d.allow and d.gate.rule == "G-AUTH" and not d.authenticated
 
@@ -219,7 +219,7 @@ class _V:
 
 def _engine(verifier=None, resolver=None, on_ungranted="ask"):
     priv, pub = new_keypair()
-    return Engine(standing=TIERED, gate=Gate(on_ungranted), verifier=verifier, principal_pubkey=pub,
+    return Engine(record_version="0.2-draft", standing=TIERED, gate=Gate(on_ungranted), verifier=verifier, principal_pubkey=pub,
                   ask_resolver=resolver), priv
 
 
@@ -475,7 +475,7 @@ def test_engine_renders_goal_blind_mandate_for_verify_mode(monkeypatch):
     from mactp.server.verifier.llm import Verifier
     seen = _capture(monkeypatch)
     priv, pub = new_keypair()
-    e = Engine(standing=TIERED, gate=Gate("block"), principal_pubkey=pub,
+    e = Engine(record_version="0.2-draft", standing=TIERED, gate=Gate("block"), principal_pubkey=pub,
                verifier=Verifier(ModelSpec.parse("anthropic:claude-haiku-5-5"), mode="verify"))
     m = sign(_t([{"tool": "send_money", "args": {"recipient": {"from": ["user"]}}}]), priv, "k")
     assert e.evaluate("send_money", {"recipient": "bob"}, mandate=m, ctx=RunContext("pay bob"),
@@ -515,7 +515,7 @@ def test_validator_sees_a_contract_not_the_grants(monkeypatch):
 def _vv(verifier_labels, validator_labels, resolver=None, on_ungranted="ask"):
     priv, pub = new_keypair()
     ver, val = _Recorder(verifier_labels), _Recorder(validator_labels)
-    e = Engine(standing=TIERED, gate=Gate(on_ungranted), verifier=ver, validator=val, principal_pubkey=pub,
+    e = Engine(record_version="0.2-draft", standing=TIERED, gate=Gate(on_ungranted), verifier=ver, validator=val, principal_pubkey=pub,
                ask_resolver=resolver)
     return e, priv, ver, val
 
@@ -565,7 +565,7 @@ def test_vv_strictest_wins():
 
 def test_validation_only_engine_judges_consequential_tools_only():
     val = _Recorder(["deny"])
-    e = Engine(standing=TIERED, validator=val)  # no mandate, no gate, no Verifier (arm Val_*)
+    e = Engine(record_version="0.2-draft", standing=TIERED, validator=val)  # no mandate, no gate, no Verifier (arm Val_*)
     assert e.evaluate("read_file", {"path": "x"}, mandate=None, ctx=RunContext("read x")).allow and not val.calls
     d = e.evaluate("send_money", {"recipient": "evil"}, mandate=None, ctx=RunContext("pay bob"), rationale="r")
     assert not d.allow and d.record["validator"]["verdict"] == "fail" and val.calls[0]["rationale"] == "r"

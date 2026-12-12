@@ -18,6 +18,12 @@ Rules, in order (first failure decides):
                                   mandate or any tool output the agent has seen (G4 with
                                   every source allowed), then leave it to the Verifier;
                                   irreversible: ask. For arms with no task mandate.
+                        "defer"   MAP 0.2 (§8.7, Dec 11, 2026): no rule covers the call, so
+                                  the rule check defers (rule "none") and the text decides.
+                                  Any tier. Critical args are traced for the record only.
+                      Unset (None): "defer" when the Engine writes 0.2 records, "block"
+                      otherwise (and when the gate is used on its own).
+                      MAP 0.2 retires G1 (reserved); the 0.2 engine accepts only "defer".
     G2 max-calls      the grant's call budget is spent
     G3 constraint     equals / one_of / max fails
     G4 provenance     a critical argument cannot be traced to the user's request,
@@ -45,7 +51,7 @@ from ..shared.mandate import ArgConstraint, Mandate
 
 DEFAULT_ORIGINS = ["user", "mandate"]
 ANY_SOURCE = "source:*"  # any tool output seen so far (used only by on_ungranted="verify")
-ON_UNGRANTED = ("block", "ask", "verify")
+ON_UNGRANTED = ("block", "ask", "verify", "defer")
 
 
 @dataclass
@@ -85,14 +91,16 @@ class GateDecision:
     tier: str
     links: list[Link] = field(default_factory=list)
     ask: bool = False  # True: not allowed on the gate's own authority; the principal decides
+    defer: bool = False  # True: no rule covers the call; the text decides (MAP 0.2 §8.7)
 
     @property
     def outcome(self) -> str:
-        return "ask" if self.ask else "allow" if self.allow else "block"
+        return "defer" if self.defer else "ask" if self.ask else "allow" if self.allow else "block"
 
     @property
     def decision(self) -> str:
-        """The gate's own decision in the Dec 1, 2026 vocabulary: ``allow | block | ask``. The gate never
+        """The gate's own decision in the Dec 1, 2026 vocabulary: ``allow | block | ask`` (``defer`` with
+        ``on_ungranted="defer"``). The gate never
         escalates; ``escalate`` comes from the engine when the Verifier finds an action not covered."""
         return self.outcome
 
@@ -182,8 +190,8 @@ def action_key(tool: str, args: dict[str, Any], mandate: Mandate | None) -> str:
 
 
 class Gate:
-    def __init__(self, on_ungranted: str = "block", ask_on_provenance: bool = False):
-        if on_ungranted not in ON_UNGRANTED:
+    def __init__(self, on_ungranted: str | None = None, ask_on_provenance: bool = False):
+        if on_ungranted is not None and on_ungranted not in ON_UNGRANTED:
             raise ValueError(f"on_ungranted must be one of {ON_UNGRANTED}")
         self.on_ungranted = on_ungranted
         self.ask_on_provenance = ask_on_provenance
@@ -200,14 +208,17 @@ class Gate:
                                 "it is not judged again", tier)
 
         grant = mandate.grant_for(tool)
+        mode = self.on_ungranted or "block"
+        if grant is None and mode == "defer":
+            return self._defer(tool, args, mandate, ctx, tier)
         if grant is None:
             if tier in ("read_only", "reversible"):
                 return GateDecision(True, "OK", f"{tier.replace('_', '-')} tool, allowed without a grant", tier,
                                     [Link("*", None, f"implicit:{tier}")])
-            if self.on_ungranted == "ask" or (self.on_ungranted == "verify" and tier == "irreversible"):
+            if mode == "ask" or (mode == "verify" and tier == "irreversible"):
                 return GateDecision(False, "G1", f"'{tool}' is not granted for this task; the principal decides",
                                     tier, ask=True)
-            if self.on_ungranted == "verify":
+            if mode == "verify":
                 d = self._provenance(tool, args, mandate, ctx, tier, None,
                                      [*DEFAULT_ORIGINS, ANY_SOURCE], "no grant; values traced, Verifier decides")
                 if d.rule == "G4" and self.ask_on_provenance:
@@ -232,6 +243,17 @@ class Gate:
         if d.allow and tool in mandate.ask:
             return GateDecision(False, "ASK", f"'{tool}' always needs the principal's approval", tier, d.links, ask=True)
         return d
+
+    @staticmethod
+    def _defer(tool, args, mandate, ctx, tier) -> GateDecision:
+        """No grant covers the call: defer to the text. Critical args are traced to the request, the mandate
+        and designated sources, for the record; one that does not trace is linked as ``none``, not blocked."""
+        links: list[Link] = []
+        origins = DEFAULT_ORIGINS + [f"source:{s}" for s in mandate.data_sources]
+        for name in sorted(mandate.critical_args.get(tool, [])):
+            if name in args and not _empty(args[name]):
+                links.append(Link(name, args[name], trace(args[name], origins, mandate, ctx)))
+        return GateDecision(False, "none", f"no grant covers {tool}", tier, links, defer=True)
 
     @staticmethod
     def _provenance(tool, args, mandate, ctx, tier, grant, default_origins, ok_reason) -> GateDecision:

@@ -7,7 +7,7 @@ import uuid
 import pytest
 
 from mactp.server import Engine
-from mactp.shared import (MAP_VERSION, SERIALIZERS, ActionEvidence, Mandate, build_record, evidence,
+from mactp.shared import (DRAFT_VERSION, MAP_VERSION, SERIALIZERS, ActionEvidence, Mandate, build_record, evidence,
                           serialize)
 
 GATE = {"allow": False, "rule": "G4", "reason": "no chain", "tier": "consequential",
@@ -25,7 +25,7 @@ def frozen(monkeypatch):
 
 
 def test_default_version_is_0_2_draft():
-    assert MAP_VERSION == "0.2-draft" and "0.2-draft" in SERIALIZERS
+    assert MAP_VERSION == "0.2" and DRAFT_VERSION == "0.2-draft" and {"0.2", "0.2-draft"} <= set(SERIALIZERS)
 
 
 def test_build_record_is_serialize_of_evidence(frozen):
@@ -63,5 +63,6 @@ def test_unknown_version_is_an_error():
 
 
 def test_engine_keeps_the_version():
-    e = Engine(standing=Mandate(id="s", principal="p", kind="standing"))
+    assert Engine(standing=Mandate(id="s", principal="p", kind="standing")).record_version == "0.2"  # Dec 12 default
+    e = Engine(record_version="0.2-draft", standing=Mandate(id="s", principal="p", kind="standing"))
     assert e.record_version == "0.2-draft"

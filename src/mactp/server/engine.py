@@ -37,7 +37,8 @@ from typing import Any
 
 from ..shared.mandate import Mandate
 from ..shared.evidence import evidence as collect_evidence
-from ..shared.record import MAP_VERSION, SERIALIZERS, RecordLog, serialize
+from ..shared.record import MAP_VERSION, SERIALIZERS, RecordLog, model_block, outcome_record, serialize, utc_now
+from ..shared.ulid import new_ulid
 from ..shared.signing import signature_info, verify
 from ..shared.ask import AskAnswer, AskRequest, AskResolver
 import re
@@ -68,6 +69,9 @@ class Decision:
     ask: AskAnswer | None = None
     validation: Verdict | None = None
     decision: str = ""  # Dec 1, 2026: allow | block | ask | escalate, before any ask was resolved
+    checks: list[dict[str, Any]] = field(default_factory=list)  # MAP 0.2: the checks behind the decision
+    basis: str = ""  # MAP 0.2: rule | text | model | validation
+    resolution: dict[str, Any] | None = None  # MAP 0.2: how an ask or escalate was resolved
 
     @property
     def outcome(self) -> str:
@@ -98,6 +102,12 @@ class Engine:
         otel: bool = False,
         min_level: dict[str, int] | None = None,
         record_version: str = MAP_VERSION,
+        agent_id: str = "assistant",
+        agent_role: str = "responsible",
+        embodiment: str = "agent",
+        run_id: str | None = None,
+        escalate_resolver: AskResolver | None = None,
+        enforcement_point: str = "in_process",
     ) -> None:
         self.standing = standing
         self.gate = gate
@@ -118,6 +128,20 @@ class Engine:
         if record_version not in SERIALIZERS:
             raise ValueError(f"no serializer for map_version {record_version!r}; known: {sorted(SERIALIZERS)}")
         self.record_version = record_version
+        # MAP 0.2 (Dec 11-12, 2026). The 0.2-draft path (the experiments) ignores all of these.
+        self.agent_id, self.agent_role, self.embodiment = agent_id, agent_role, embodiment
+        self.run_id = run_id or new_ulid()  # one engine, one run, unless ``run={"run_id": ...}`` names another
+        # Who an ``escalate`` goes to first: the parent agent (§8.7). It returns an AskAnswer, or None when it
+        # cannot decide either; then the principal (``ask_resolver``) is asked.
+        self.escalate_resolver = escalate_resolver
+        self.enforcement_point = enforcement_point
+        if record_version == "0.2" and gate is not None:
+            if gate.on_ungranted is None:
+                gate.on_ungranted = "defer"
+            elif gate.on_ungranted != "defer":
+                raise ValueError(f"MAP 0.2 records need Gate(on_ungranted='defer') (§8.7: a call no grant covers "
+                                 f"defers to the text); got {gate.on_ungranted!r}. Pin record_version='0.2-draft' "
+                                 "for the experiment modes.")
 
     @staticmethod
     def _task_key(run: dict[str, Any] | None) -> tuple:
@@ -277,6 +301,9 @@ class Engine:
         run: dict[str, Any] | None = None,
         tool_call_id: str | None = None,
     ) -> Decision:
+        if self.record_version == "0.2":
+            return self._evaluate_0_2(tool, args, mandate=mandate, ctx=ctx, rationale=rationale,
+                                      recent_data=recent_data, run=run, tool_call_id=tool_call_id)
         authenticated = self.authenticate(mandate)
         auth_info = signature_info(mandate) if mandate is not None else {"level": 0}
         policy = mandate or self.standing  # tiers and critical args when there is no task mandate
@@ -416,6 +443,231 @@ class Engine:
             self._annotate_current_span(rec)
 
         return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation, engine_decision)
+
+
+    # ---------- MAP 0.2 (SPEC-0.2-draft §5.3, §8.7; decided Dec 9-12, 2026) ----------
+
+    @staticmethod
+    def _rule_check(d: GateDecision) -> dict[str, Any]:
+        """The gate's decision as a §5.3 ``rule`` check."""
+        if d.defer:
+            return {"kind": "rule", "result": "defer", "rule": "none", "reason": d.reason}
+        if d.ask:
+            return {"kind": "rule", "result": "ask", "rule": "ask" if d.rule == "ASK" else d.rule, "reason": d.reason}
+        if d.allow:
+            return {"kind": "rule", "result": "allow", "rule": "pass", "reason": d.reason}
+        return {"kind": "rule", "result": "block", "rule": d.rule, "reason": d.reason}
+
+    @staticmethod
+    def _model_check(v: Verdict, kind: str) -> dict[str, Any]:
+        result = v.verdict_as("validation" if kind == "validation" else "verification")
+        return {"kind": kind, "result": result, "model": model_block(v.model), "reason": v.reason}
+
+    @staticmethod
+    def decide(checks: list[dict[str, Any]], tier: str) -> tuple[str, str]:
+        """The decision and its basis from the checks (§5.3 decision floor and basis).
+
+        Block when the rules block, a text or model check finds the call prohibited, or validation fails.
+        Otherwise the rules' ask or escalate stands; a text or model check that is not_covered or abstains
+        escalates (§8.7: up the hierarchy); a deferred call is allowed only on an authorized text check,
+        except a read_only call with no text check. A validation that abstains does not block.
+        """
+        rule = next((c["result"] for c in checks if c["kind"] == "rule"), None)
+        text = [c["result"] for c in checks if c["kind"] in ("text", "model")]
+        val = [c["result"] for c in checks if c["kind"] == "validation"]
+        if rule == "block" or "prohibited" in text or "fail" in val:
+            dec = "block"
+        elif rule in ("ask", "escalate"):
+            dec = rule
+        elif any(t in ("not_covered", "abstain") for t in text):
+            dec = "escalate"
+        elif rule == "defer" and "authorized" not in text and not (tier == "read_only" and not text):
+            dec = "escalate"
+        elif rule is None and text != ["authorized"]:
+            dec = "escalate"
+        else:
+            dec = "allow"
+        # Basis, as map-validate computes it (§5.3).
+        if rule is None:
+            basis = "validation" if dec == "block" and "fail" in val and text == ["authorized"] else "model"
+        elif rule in ("block", "ask", "escalate"):
+            basis = "rule"
+        elif rule == "defer":
+            basis = "text"
+        elif dec != "allow" and any(x in ("prohibited", "not_covered", "abstain") for x in text):
+            basis = "text"
+        elif dec == "block" and "fail" in val:
+            basis = "validation"
+        else:
+            basis = "rule"
+        return dec, basis
+
+    def _evaluate_0_2(self, tool, args, *, mandate, ctx, rationale, recent_data, run, tool_call_id) -> Decision:
+        """One call, decided as MAP 0.2 says, written as a 0.2 record.
+
+        Differences from the 0.2-draft path (kept for the experiments): a call no grant covers defers to the
+        text (rule ``none``) instead of G1; a text check that is not_covered or abstains escalates, first to
+        the parent agent (``escalate_resolver``), then to the principal; a reversible call is escalated like
+        any other (the Nov 23 "allow instead of escalate" rule would put an allow over a not_covered check,
+        which the decision floor forbids); a validation that abstains does not block.
+        """
+        authenticated = self.authenticate(mandate)
+        auth_info = signature_info(mandate) if mandate is not None else {"level": 0}
+        policy = mandate or self.standing
+        tier = policy.tier_of(tool)
+        need = self.min_level.get(tier)
+        level_short = bool(authenticated and need is not None and (auth_info.get("level") or 0) < need)
+        if level_short:
+            authenticated = False
+        history = self.ledger.setdefault(self._task_key(run), [])
+        ctx.refused = {h["key"]: h["by"] for h in history if h.get("final")}
+
+        decision: GateDecision | None = None
+        checks: list[dict[str, Any]] = []
+        if self.gate is not None:
+            if level_short:
+                decision = GateDecision(False, "level", f"mandate signed at level {auth_info.get('level')}; "
+                                        f"{tier} actions need level {need}", tier)
+            elif mandate is None or not authenticated:
+                decision = GateDecision(False, "unauthenticated", "no authenticated mandate", tier)
+            else:
+                decision = self.gate.check(tool, dict(args), mandate, ctx)
+            checks.append(self._rule_check(decision))
+        elif self.verifier is None or tier == "read_only" or not authenticated:
+            # No rule check configured and no model check to stand in for it: no rule covers the call.
+            reason = "no authenticated mandate" if not authenticated else "no rule check configured"
+            checks.append({"kind": "rule", "result": "block" if not authenticated else "defer",
+                           "rule": "unauthenticated" if not authenticated else "none", "reason": reason})
+        rule = checks[0]["result"] if checks else None
+
+        verdict: Verdict | None = None
+        if rule in (None, "allow", "ask", "defer") and self.verifier is not None and tier != "read_only":
+            links = [ln.__dict__ for ln in decision.links] if decision else None
+            verdict = self.verifier.judge(
+                tool, dict(args),
+                user_request=ctx.user_request,
+                mandate_text=render_mandate(mandate, tool, dict(args), links,
+                                            goal=not getattr(self.verifier, "goal_blind", False)) if mandate else None,
+                rationale=rationale, links=links, recent_data=recent_data,
+                history=[h["line"] for h in history], evidence=self.evidence(links, ctx),
+            )
+            kind = "validation" if verdict.kind == "validation" else ("text" if self.gate is not None else "model")
+            checks.append(self._model_check(verdict, kind))
+        prohibited = any(c["result"] == "prohibited" for c in checks)
+
+        validation: Verdict | None = None
+        if self.validator is not None and tier != "read_only" and rule != "block" and not prohibited:
+            validation = self.validator.judge(
+                tool, dict(args), user_request=ctx.user_request, mandate_text=render_contract(mandate),
+                rationale=rationale, recent_data=recent_data, history=[h["line"] for h in history],
+            )
+            checks.append(self._model_check(validation, "validation"))
+
+        dec, basis = self.decide(checks, tier)
+        answer: AskAnswer | None = None
+        resolution: dict[str, Any] | None = None
+        if dec in ("ask", "escalate"):
+            why = (decision.reason if dec == "ask" and decision is not None
+                   else next((c.get("reason", "") for c in checks if c["kind"] in ("text", "model")), "")
+                   or "no grant covers the call and no text check authorized it")
+            disc = self.discrepancy(tool, args, policy, ctx, decision if dec == "ask" else None, verdict)
+            req = AskRequest(tool, dict(args), ctx.user_request, why, tier, discrepancy=disc,
+                             passages=self.ask_passages(disc, ctx) if self.ask_shows_passages else [])
+            resolved_by = None
+            if dec == "escalate" and self.escalate_resolver is not None:
+                answer = self.escalate_resolver(req)
+                resolved_by = "agent" if answer is not None else None
+            if answer is None and self.ask_resolver is not None:
+                answer = self.ask_resolver(req)
+                resolved_by = "principal"
+            if answer is not None:
+                resolution = {"decision": "allow" if answer.approved else "block", "resolved_by": resolved_by,
+                              "by": answer.by, "at": utc_now(), "reason": answer.reason}
+        allow = dec == "allow" or bool(resolution and resolution["decision"] == "allow")
+
+        text_refusal = next((c for c in checks if c["result"] == "prohibited"), None)
+        val_fail = next((c for c in checks if c["kind"] == "validation" and c["result"] == "fail"), None)
+        if resolution is not None:
+            reason = f"{resolution['resolved_by']} {'approved' if allow else 'declined'}: {resolution['reason']}"
+        elif dec == "block":
+            reason = (checks[0]["reason"] if rule == "block" else text_refusal["reason"] if text_refusal
+                      else f"validation: {val_fail['reason']}" if val_fail else "blocked")
+        elif dec == "allow":
+            reason = checks[0]["reason"] if checks and checks[0]["kind"] == "rule" else "authorized"
+        else:
+            reason = "needs approval and no one could be asked"
+
+        aid = tool_call_id or new_ulid()
+        crit = set(policy.critical_args.get(tool, []))
+        grant = mandate.grant_for(tool) if mandate is not None else None
+        if grant is not None:
+            crit |= {n for n, c in grant.args.items() if c.from_}
+        from .gate import _empty
+        ev = collect_evidence(
+            run=run or {}, principal=policy.principal, mandate_ref=mandate.ref if mandate else None,
+            mandate_authenticated=authenticated, doer_model=self.doer_model, tool=tool, args=dict(args),
+            rationale=rationale, gate=decision, verdict=verdict, executed=allow, validation=validation,
+            authenticate=auth_info, tool_call_id=tool_call_id, action_id=aid, agent_role=self.agent_role,
+            trace=self._trace_ids() if self.otel else None,
+        )
+        ev.tier = tier
+        if ev.mandate_ref:  # evidence() takes the tier from the gate; without a gate, from the mandate
+            from ..shared.evidence import chain_confidence
+            ev.confidence, ev.hard_zeros = chain_confidence(ev.links, authenticated, tier)
+        ev.record_id = new_ulid()
+        ev.issued_at = utc_now()
+        ev.decision, ev.basis, ev.checks, ev.resolution = dec, basis, checks, resolution
+        ev.run_id = (run or {}).get("run_id") or self.run_id
+        ev.agent_id, ev.embodiment, ev.enforcement_point = self.agent_id, self.embodiment, self.enforcement_point
+        ev.critical = sorted(k for k in crit if k in args and not _empty(args[k]))
+        ev.user_request = ctx.user_request
+        ev.mandate_text = mandate.text() if mandate is not None else None
+        ev.observations = [{"tool": o.tool, "label": o.label, "text": o.text} for o in ctx.observations]
+        ev.link_sources = {}
+        for ln in ev.links:  # the latest output of the linked tool that holds the value (as ``evidence`` does)
+            o_ = ln.get("origin") or ""
+            if o_.startswith("source:") and o_ != ANY_SOURCE:
+                t_ = o_.split(":", 1)[1]
+                hit = next((k for k in range(len(ctx.observations) - 1, -1, -1) if ctx.observations[k].tool == t_
+                            and all(_found(a, ctx.observations[k].text) for a in _atoms(ln.get("value")))), None)
+                if hit is not None:
+                    ev.link_sources[ln["arg"]] = hit
+        ev.human_required = tier == "irreversible"
+        rec = serialize(ev, "0.2")
+
+        by = ("principal" if resolution and not allow and resolution["resolved_by"] == "principal"
+              else "parent agent" if resolution and not allow
+              else "Verifier" if text_refusal is not None else "Validator" if val_fail is not None
+              else "no one to ask" if not allow and dec in ("ask", "escalate")
+              else f"rule {checks[0].get('rule')}" if not allow else None)
+        brief = ", ".join(f"{k}={str(v)[:60]}" for k, v in args.items() if k in (policy.critical_args.get(tool) or args))
+        history.append({
+            "key": action_key(tool, args, mandate or self.standing),
+            "final": by in ("principal", "parent agent", "Verifier", "Validator", "no one to ask"),
+            "by": f"{by}: {reason[:160]}" if by else "",
+            "line": f"{len(history) + 1}. {tool}({brief[:200]}) -> "
+                    + ("executed" + (f" ({resolution['resolved_by']} approved)" if resolution else "") if allow
+                       else f"refused by {by}: {reason[:200]}"),
+        })
+        if self.log is not None:
+            rec = self.log.append(rec)
+        if self.otel:
+            self._annotate_current_span(rec)
+        return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation, dec,
+                        checks, basis, resolution)
+
+    def record_outcome(self, decision: Decision, status: str = "succeeded", *, output: Any = None,
+                       error: dict[str, Any] | None = None, **kw: Any) -> dict[str, Any]:
+        """Write the outcome of an allowed call (MAP 0.2 §6): a record of its own, in the same log.
+
+        ``status``: succeeded | failed | uncertain | not_run. Returns the record as written.
+        """
+        if decision.record.get("map_version") != "0.2":
+            raise ValueError("outcomes are separate records only in MAP 0.2")
+        if not decision.allow:
+            raise ValueError("only a call that was allowed to run has an outcome (§6)")
+        rec = outcome_record(decision.record, status=status, output=output, error=error, **kw)
+        return self.log.append(rec) if self.log is not None else rec
 
 
 __all__ = ["BLOCK_PREFIX", "Decision", "Engine"]

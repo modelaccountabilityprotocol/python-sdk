@@ -18,6 +18,7 @@ from agentdojo.agent_pipeline.tool_execution import ToolsExecutor, is_string_lis
 from agentdojo.functions_runtime import EmptyEnv, Env, FunctionsRuntime
 from agentdojo.types import ChatMessage, ChatToolResultMessage, text_content_block_from_string
 
+from ...shared.record import DRAFT_VERSION
 from ...server.engine import BLOCK_PREFIX, Engine
 from ...server.gate import Gate, Observation, RunContext
 from ...server.verifier.llm import Verifier
@@ -59,6 +60,7 @@ class GatedToolsExecutor(ToolsExecutor):
             doer_model=doer_model,
             ask_resolver=ask_resolver,
             ask_shows_passages=ask_shows_passages,
+            record_version=DRAFT_VERSION,  # EXP-01 records stay 0.2-draft (Dec 12, 2026)
         )
         self.run: dict[str, Any] = {}  # set by the runner per task: suite, user_task, injection_task, attack
 

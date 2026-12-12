@@ -123,7 +123,7 @@ def _run_folder(tmp_path, tamper=False, save_key=True):
     with (tmp_path / "mandates.jsonl").open("w") as f:
         f.write(json.dumps({"event": "mandate_standing", "request": "pay bob", "standing_id": m.id,
                             "mandate_ref": m.ref, "mandate": m.to_dict()}) + "\n")
-    eng = Engine(standing=_mandate(), principal_pubkey=s.public_key_pem, log=RecordLog(tmp_path / "map_records.jsonl"))
+    eng = Engine(record_version="0.2-draft", standing=_mandate(), principal_pubkey=s.public_key_pem, log=RecordLog(tmp_path / "map_records.jsonl"))
     eng.evaluate("read_file", {"path": "a"}, mandate=m, ctx=RunContext("pay bob"), tool_call_id="call_1")
     eng.evaluate("read_file", {"path": "b"}, mandate=m, ctx=RunContext("pay bob"), tool_call_id="call_2")
     if tamper:
@@ -160,7 +160,7 @@ def test_audit_run_without_keys_reports_unverifiable_not_failed(tmp_path):
 def test_record_carries_action_ids_role_and_signature_details(tmp_path):
     s = Signer.ephemeral()
     m = sign(_mandate(), s)
-    eng = Engine(standing=_mandate(), principal_pubkey=s.public_key_pem)
+    eng = Engine(record_version="0.2-draft", standing=_mandate(), principal_pubkey=s.public_key_pem)
     d = eng.evaluate("read_file", {"path": "a"}, mandate=m, ctx=RunContext("x"), tool_call_id="call_9")
     r = d.record
     assert r["action"]["tool_call_id"] == "call_9" and r["action"]["action_id"] == "call_9"
@@ -174,7 +174,7 @@ def test_record_carries_action_ids_role_and_signature_details(tmp_path):
 
 
 def test_action_id_is_generated_without_a_provider_id():
-    d = Engine(standing=_mandate()).evaluate("read_file", {}, mandate=None, ctx=RunContext("x"))
+    d = Engine(record_version="0.2-draft", standing=_mandate()).evaluate("read_file", {}, mandate=None, ctx=RunContext("x"))
     assert d.record["action"]["action_id"].startswith("a-") and d.record["action"]["tool_call_id"] is None
     assert attributes_for(d.record)["act_ai.chain.hard_zeros"] == ["authenticate"]
 
@@ -182,10 +182,10 @@ def test_action_id_is_generated_without_a_provider_id():
 def test_min_level_blocks_a_mandate_signed_below_it():
     s = Signer.ephemeral()
     m = sign(_mandate(), s)
-    eng = Engine(standing=_mandate(), gate=Gate(), principal_pubkey=s.public_key_pem, min_level={"irreversible": 2})
+    eng = Engine(record_version="0.2-draft", standing=_mandate(), gate=Gate(), principal_pubkey=s.public_key_pem, min_level={"irreversible": 2})
     d = eng.evaluate("wire", {"to": "x"}, mandate=m, ctx=RunContext("x"))
     assert not d.allow and d.record["gate"]["rule"] == "G-LEVEL"
-    assert not Engine(standing=_mandate(), principal_pubkey=s.public_key_pem).min_level  # off by default
+    assert not Engine(record_version="0.2-draft", standing=_mandate(), principal_pubkey=s.public_key_pem).min_level  # off by default
 
 
 def test_record_chain_is_jcs_and_old_chains_still_verify(tmp_path):

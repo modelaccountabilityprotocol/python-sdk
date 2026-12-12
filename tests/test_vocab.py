@@ -110,7 +110,7 @@ def test_engine_puts_attributes_on_the_current_span():
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     tracer = provider.get_tracer("t")
     standing = parse_mandate_md("---\nprincipal: user\ntiers:\n  read_only: [read_file]\n---\n")
-    eng = Engine(standing=standing, gate=Gate(), otel=True)
+    eng = Engine(record_version="0.2-draft", standing=standing, gate=Gate(), otel=True)
     with tracer.start_as_current_span("execute_tool send_money"):
         d = eng.evaluate("send_money", {"recipient": "bob"}, mandate=None, ctx=RunContext("pay bob"))
     span = exporter.get_finished_spans()[0]
