@@ -300,10 +300,15 @@ class Engine:
         recent_data: str = "",
         run: dict[str, Any] | None = None,
         tool_call_id: str | None = None,
+        retry_of: dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
     ) -> Decision:
+        """Decide one proposed call and record it. ``retry_of`` (a call ref ``{record_id, digest, action_id}``)
+        and ``idempotency_key`` are written in MAP 0.2 records only (§5.6)."""
         if self.record_version == "0.2":
             return self._evaluate_0_2(tool, args, mandate=mandate, ctx=ctx, rationale=rationale,
-                                      recent_data=recent_data, run=run, tool_call_id=tool_call_id)
+                                      recent_data=recent_data, run=run, tool_call_id=tool_call_id,
+                                      retry_of=retry_of, idempotency_key=idempotency_key)
         authenticated = self.authenticate(mandate)
         auth_info = signature_info(mandate) if mandate is not None else {"level": 0}
         policy = mandate or self.standing  # tiers and critical args when there is no task mandate
@@ -502,7 +507,8 @@ class Engine:
             basis = "rule"
         return dec, basis
 
-    def _evaluate_0_2(self, tool, args, *, mandate, ctx, rationale, recent_data, run, tool_call_id) -> Decision:
+    def _evaluate_0_2(self, tool, args, *, mandate, ctx, rationale, recent_data, run, tool_call_id,
+                      retry_of=None, idempotency_key=None) -> Decision:
         """One call, decided as MAP 0.2 says, written as a 0.2 record.
 
         Differences from the 0.2-draft path (kept for the experiments): a call no grant covers defers to the
@@ -633,6 +639,7 @@ class Engine:
                 if hit is not None:
                     ev.link_sources[ln["arg"]] = hit
         ev.human_required = tier == "irreversible"
+        ev.retry_of, ev.idempotency_key = retry_of, idempotency_key
         rec = serialize(ev, "0.2")
 
         by = ("principal" if resolution and not allow and resolution["resolved_by"] == "principal"

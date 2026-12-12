@@ -253,6 +253,10 @@ def _serialize_0_2(ev: ActionEvidence) -> dict[str, Any]:
         "action_id": aid, "kind": "tool", "tool": ev.tool, "tool_call_id": ev.tool_call_id, "tier": ev.tier,
         "args_hash": h02(ev.args), "arguments": arguments, "enforcement_point": ev.enforcement_point,
     }
+    if ev.retry_of is not None:
+        action["retry_of"] = ev.retry_of
+    if ev.idempotency_key is not None:
+        action["idempotency_key"] = ev.idempotency_key
     if ev.rationale:
         action["rationale"] = {"hash": h02(ev.rationale), **({"text": ev.rationale} if ev.include_args else {})}
     action["authorization"] = authorization

@@ -78,6 +78,8 @@ class ActionEvidence:
     observations: list[dict[str, Any]] | None = None  # [{tool, label, text}] tool output seen so far
     link_sources: dict[str, int] | None = None  # arg -> index in ``observations`` its source link traced to
     enforcement_point: str = "in_process"
+    retry_of: dict[str, Any] | None = None  # call ref of the call this one retries (§5.6)
+    idempotency_key: str | None = None
 
 
 def evidence(
