@@ -1,0 +1,20 @@
+{
+  "map_version": "0.2",
+  "record_id": "01M8N8KHJG00000000000000ZA",
+  "issued_at": "2026-12-07T03:40:02Z",
+  "step": {
+    "run_id": "run-l1-pay",
+    "step_id": "assistant.read-bill.outcome",
+    "agent": {
+      "agent_id": "assistant",
+      "role": "responsible",
+      "embodiment": "agent"
+    },
+    "seq": 2,
+    "prev": "sha256:5ca061461b15549d909363ce7a29ac7e4e09bf105e43341839b52dab962416d3"
+  },
+  "trust_refs": [],
+  "attestation": {
+    "issuer": "self"
+  }
+}

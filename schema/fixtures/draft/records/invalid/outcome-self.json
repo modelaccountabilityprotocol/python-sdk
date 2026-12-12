@@ -1,0 +1,40 @@
+{
+  "map_version": "0.2",
+  "record_id": "01M8N8KKH000000000000000ZC",
+  "issued_at": "2026-12-07T03:40:04Z",
+  "step": {
+    "run_id": "run-l1-pay",
+    "step_id": "assistant.pay-bill.outcome",
+    "agent": {
+      "agent_id": "assistant",
+      "role": "responsible",
+      "embodiment": "agent"
+    },
+    "seq": 4,
+    "prev": "sha256:ade7d5998bd28d93e7a59a284ca8c0507a047e388dd7cf7639c9157a111519d2"
+  },
+  "outcomes": [
+    {
+      "of": {
+        "record_id": "01M8N8KKH000000000000000ZC",
+        "digest": "sha256:ade7d5998bd28d93e7a59a284ca8c0507a047e388dd7cf7639c9157a111519d2",
+        "action_id": "toolu_assistant_3_a1"
+      },
+      "status": "succeeded",
+      "output": {
+        "digest": "sha256:fdab965448e0d66d68ca5c75efa143a98767c5d4c14c5f769e3b97a947b02bea",
+        "media_type": "application/json",
+        "content": {
+          "payment_id": "P-1182",
+          "status": "booked"
+        }
+      },
+      "observed_at": "2026-12-07T03:40:03Z",
+      "reported_by": "executor"
+    }
+  ],
+  "trust_refs": [],
+  "attestation": {
+    "issuer": "self"
+  }
+}

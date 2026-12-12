@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/draft/extensions/attribution.schema.json",
+  "title": "MAP attribution extension (0.2 draft)",
+  "description": "extensions.attribution: claims, stance, entailment, contribution and support metrics, outside the core. See extensions/attribution/README.md.",
+  "type": "object",
+  "required": ["runs"],
+  "properties": {
+    "runs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/run" } }
+  },
+  "$defs": {
+    "localId": { "type": "string", "minLength": 1 },
+    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "score": { "type": "number", "minimum": 0, "maximum": 1 },
+    "model": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "version": { "type": "string" } } },
+    "run": {
+      "type": "object",
+      "required": ["method", "model", "edges"],
+      "properties": {
+        "method": { "type": "string", "minLength": 1 },
+        "model": { "$ref": "#/$defs/model" },
+        "params": { "type": "object" },
+        "claims": { "type": "array", "items": { "$ref": "#/$defs/claim" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "segments": { "type": "array", "items": { "$ref": "#/$defs/segmentScore" } },
+        "aggregation": {
+          "type": "object",
+          "required": ["method", "metrics"],
+          "properties": {
+            "method": { "type": "string" },
+            "model": { "$ref": "#/$defs/model" },
+            "params": { "type": "object" },
+            "metrics": {
+              "type": "object",
+              "required": ["support", "unsupported_fraction", "contested_fraction", "segment_count", "source_count"],
+              "properties": {
+                "support": { "$ref": "#/$defs/score" },
+                "unsupported_fraction": { "$ref": "#/$defs/score" },
+                "contested_fraction": { "$ref": "#/$defs/score" },
+                "segment_count": { "type": "integer", "minimum": 0 },
+                "source_count": { "type": "integer", "minimum": 0 },
+                "claim_count": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "required": ["claim_id", "form", "claim_hash", "anchors"],
+      "properties": {
+        "claim_id": { "$ref": "#/$defs/localId" },
+        "form": { "enum": ["span", "text", "resource"] },
+        "claim_hash": { "$ref": "#/$defs/sha256" },
+        "anchors": {
+          "type": "array", "minItems": 1,
+          "items": { "type": "object", "required": ["segment_id"], "properties": { "segment_id": { "$ref": "#/$defs/localId" }, "selector": { "type": "object" } } }
+        },
+        "text": { "type": "string" },
+        "resource": { "type": "object", "required": ["iri"] },
+        "category": { "enum": ["factual", "numeric", "causal", "temporal", "comparative", "opinion", "other"] },
+        "support": { "$ref": "#/$defs/score" },
+        "unattributed": { "$ref": "#/$defs/score" },
+        "contested": { "type": "boolean" },
+        "stance_summary": { "type": "object" }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["chunk_id", "stance", "entailment"],
+      "properties": {
+        "segment_id": { "$ref": "#/$defs/localId" },
+        "claim_id": { "$ref": "#/$defs/localId" },
+        "chunk_id": { "$ref": "#/$defs/localId" },
+        "citation_id": { "$ref": "#/$defs/localId" },
+        "stance": { "enum": ["supports", "qualifies", "refutes", "mentions", "insufficient"] },
+        "entailment": { "$ref": "#/$defs/score" },
+        "contribution": { "$ref": "#/$defs/score" },
+        "usage": { "enum": ["quote", "paraphrase", "translation", "reference", "rebuttal"] }
+      }
+    },
+    "segmentScore": {
+      "type": "object",
+      "required": ["segment_id"],
+      "properties": {
+        "segment_id": { "$ref": "#/$defs/localId" },
+        "support": { "$ref": "#/$defs/score" },
+        "unattributed": { "$ref": "#/$defs/score" },
+        "contested": { "type": "boolean" },
+        "unsupported_fraction": { "$ref": "#/$defs/score" },
+        "contested_fraction": { "$ref": "#/$defs/score" },
+        "scored": { "type": "boolean" }
+      }
+    }
+  }
+}

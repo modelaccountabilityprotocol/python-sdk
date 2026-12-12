@@ -71,7 +71,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 **Repository (aligned with MCP's Python SDK)**
 - [ ] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log)
 - [ ] `tests/examples/` runs every example in the manifest
-- [ ] `schema/` with `PINNED.json`; validation tests against it; spec fixtures as conformance tests
+- [x] `schema/` with `PINNED.json`; validation tests against it; spec fixtures as conformance tests. Done Dec 12: `tools/pin_schema.py` copies `schemas/draft` and `fixtures/draft` from map-spec (`eba9224`); `mactp.shared.schema.schema_errors()`; `tests/test_schema_pin.py` checks the pin and runs the fixtures through the schema. Checks beyond the schema (chain, links, decision floor) follow as the SDK writes 0.2 records
 - [ ] CI (`.github/workflows`): tests, examples, schema pin check
 - [ ] `VERSIONING.md` (semver; what a minor may change while 0.x) and `RELEASE.md` (weekly release steps; release notes state the conformance level)
 

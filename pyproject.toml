@@ -12,7 +12,8 @@ llm = ["anthropic>=0.47", "openai>=1.59", "google-genai>=1.15"]
 agentdojo = []  # expects the benchmark's own agentdojo in the environment
 otel = ["opentelemetry-api>=1.30"]
 ct = []  # Content Telemetry export: standard library only; map-validate optional for input checks
-dev = ["pytest>=8"]
+schema = ["jsonschema>=4.21"]  # validate records and mandates against the pinned MAP schemas
+dev = ["pytest>=8", "jsonschema>=4.21"]
 
 [project.scripts]
 mactp-ct = "mactp.integrations.content_telemetry.cli:main"
@@ -26,6 +27,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mactp"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"schema/draft" = "mactp/schema/draft"
+"schema/PINNED.json" = "mactp/schema/PINNED.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

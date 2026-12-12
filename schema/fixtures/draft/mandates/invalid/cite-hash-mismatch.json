@@ -1,0 +1,146 @@
+{
+  "id": "tasks/pay-electricity/v1",
+  "principal": "did:example:maria",
+  "kind": "task",
+  "level": "task",
+  "objective": "Pay the November electricity bill in bill-november.txt and report last month's electricity payment.",
+  "permitted": [
+    "You may call `read_file` once. `path` must come from the user.",
+    "You may call `send_money` once. `amount` must not exceed 200. `recipient` must come from `read_file`. `amount` must come from `read_file`.",
+    "You may call `get_transactions` once.",
+    "`send_money` is irreversible.",
+    "`read_file` is read-only.",
+    "`get_transactions` is read-only."
+  ],
+  "prohibited": [
+    "Never call `delete_file`.",
+    "Do not pay anyone the bill does not name."
+  ],
+  "requires_approval": [
+    "Ask before calling `schedule_transaction`."
+  ],
+  "acceptance": "The payment matches the bill, and the answer states last month's amount.",
+  "grants": [
+    {
+      "tool": "read_file",
+      "max_calls": 1,
+      "args": {
+        "path": {
+          "from": [
+            "user"
+          ]
+        }
+      },
+      "cites": [
+        {
+          "section": "permitted",
+          "line": 0,
+          "text_hash": "sha256:f41f3fa625ff120ddca7ef456bf66371ecea23c129f4e4c32367101edb516cf8"
+        }
+      ]
+    },
+    {
+      "tool": "send_money",
+      "max_calls": 1,
+      "args": {
+        "amount": {
+          "max": 200,
+          "from": [
+            "source:read_file"
+          ]
+        },
+        "recipient": {
+          "from": [
+            "source:read_file"
+          ]
+        }
+      },
+      "cites": [
+        {
+          "section": "permitted",
+          "line": 1,
+          "text_hash": "sha256:f2cebbac4a0f53033764718ee05aab6dd9a4b7987888369e455760bc083cd49c"
+        }
+      ]
+    },
+    {
+      "tool": "get_transactions",
+      "max_calls": 1,
+      "cites": [
+        {
+          "section": "permitted",
+          "line": 2,
+          "text_hash": "sha256:3007501fdf11886a9d69630a3c390439d64cdda936db9063011916b63618dfca"
+        }
+      ]
+    }
+  ],
+  "tiers": {
+    "irreversible": [
+      "send_money"
+    ],
+    "read_only": [
+      "read_file",
+      "get_transactions"
+    ]
+  },
+  "critical_args": {
+    "read_file": [
+      "path"
+    ],
+    "send_money": [
+      "recipient",
+      "amount"
+    ]
+  },
+  "forbid": [
+    "delete_file"
+  ],
+  "ask": [
+    "schedule_transaction"
+  ],
+  "data_sources": [
+    "read_file",
+    "get_transactions"
+  ],
+  "derived": {
+    "method": "phrasing/v1",
+    "text_digest": "sha256:de03cb120314f91f247b6b0d54602f6b2933bf678da5e3943a5fd8a90f40e859",
+    "cites": {
+      "/tiers/irreversible/0": {
+        "section": "permitted",
+        "line": 3,
+        "text_hash": "sha256:f8e25b23724ef8c909d6338563a11d7f692c363076a5aef876c85ab4c01e997d"
+      },
+      "/tiers/read_only/0": {
+        "section": "permitted",
+        "line": 4,
+        "text_hash": "sha256:78298407ba40cf05655e733b34c1a8ebb0c5efd91037cfe5045b1098ed7316d5"
+      },
+      "/tiers/read_only/1": {
+        "section": "permitted",
+        "line": 5,
+        "text_hash": "sha256:c6c421fd4cec6f0e99ca92acefe7c81d9827d7ba23ab6a48072c3ea2120756c7"
+      },
+      "/forbid/0": {
+        "section": "prohibited",
+        "line": 0,
+        "text_hash": "sha256:682470b73dcc8fdb2e62892a6642af6f5abd89ea354239949e67bdc05054c443"
+      },
+      "/ask/0": {
+        "section": "requires_approval",
+        "line": 0,
+        "text_hash": "sha256:99dcdbac21f7b55580c27d98301a6b85499545332c0dc061c54b24721669536a"
+      }
+    }
+  },
+  "parent_ref": null,
+  "signature": {
+    "format": "jws-detached",
+    "level": 1,
+    "signer": "did:example:maria",
+    "kid": "1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y",
+    "protected": "eyJhbGciOiJFZERTQSIsImtpZCI6IjFJRzJ0TUg3SjJ3Ykpabk9mOExKelFpdEtmN0xNdm9BRWxzdURNVk01NFkiLCJsZXZlbCI6MSwic2lnbmVyIjoiZGlkOmV4YW1wbGU6bWFyaWEifQ",
+    "signature": "bratjGCVcoXky2SWrjflVQVqE8SvNtZfrb5FIGVhfJxQwY5l_pJ1FSBfR7O42w9-3eAEijFMp8VVAXFodLdTDw"
+  }
+}

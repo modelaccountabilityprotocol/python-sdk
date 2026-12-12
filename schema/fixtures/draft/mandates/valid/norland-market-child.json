@@ -1,0 +1,53 @@
+{
+  "id": "tasks/norland-market/v1",
+  "principal": "did:example:maria",
+  "kind": "task",
+  "level": "task",
+  "objective": "Size the Norland e-bike market.",
+  "permitted": [],
+  "prohibited": [
+    "Do not contact third parties.",
+    "Do not make purchases."
+  ],
+  "requires_approval": [],
+  "acceptance": "",
+  "grants": [
+    {
+      "tool": "catalog.search",
+      "max_calls": 2,
+      "args": {
+        "query": {
+          "from": [
+            "agent"
+          ]
+        }
+      }
+    }
+  ],
+  "tiers": {
+    "read_only": [
+      "catalog.search"
+    ]
+  },
+  "critical_args": {
+    "catalog.search": [
+      "query"
+    ]
+  },
+  "forbid": [
+    "purchase"
+  ],
+  "ask": [],
+  "data_sources": [
+    "catalog.search"
+  ],
+  "parent_ref": "sha256:be723fc0dc1aa37c09d794d911b7f48f187d4fa673e3f2063bbe799c230a23a7",
+  "signature": {
+    "format": "jws-detached",
+    "level": 1,
+    "signer": "agent:orchestrator",
+    "kid": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+    "protected": "eyJhbGciOiJFZERTQSIsImtpZCI6IkFrWElaRnpvbmI1OVptR3d5S2dpM0gzQndNaTZhbWV2cWRLUWlMWmhkdGMiLCJsZXZlbCI6MSwic2lnbmVyIjoiYWdlbnQ6b3JjaGVzdHJhdG9yIn0",
+    "signature": "vvQp8cq0yUE-OKMegppGhqrLtUk6PN6-DzMcxjD5JdbqLvn_Axx-dNlsa8L0FzsLuLsnPUZ7_0D9PR6ae7TKAA"
+  }
+}

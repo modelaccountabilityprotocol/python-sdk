@@ -1,0 +1,392 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/draft/mandate.schema.json",
+  "title": "MAP mandate, structured form (0.2 draft)",
+  "description": "What a MANDATE.md becomes once parsed and, for text-first mandates, derived. This is what is hashed (mandate_ref) and signed. See SPEC-0.2-draft.md §8-§10.",
+  "type": "object",
+  "required": [
+    "id",
+    "principal",
+    "kind"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "principal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "standing",
+        "task"
+      ]
+    },
+    "level": {
+      "enum": [
+        "enterprise",
+        "project",
+        "user",
+        "task",
+        ""
+      ]
+    },
+    "objective": {
+      "type": "string"
+    },
+    "permitted": {
+      "$ref": "#/$defs/lines"
+    },
+    "prohibited": {
+      "$ref": "#/$defs/lines"
+    },
+    "requires_approval": {
+      "$ref": "#/$defs/lines"
+    },
+    "acceptance": {
+      "type": "string"
+    },
+    "tiers": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "read_only",
+          "reversible",
+          "consequential",
+          "irreversible"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/tools"
+      }
+    },
+    "critical_args": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "forbid": {
+      "$ref": "#/$defs/tools"
+    },
+    "ask": {
+      "$ref": "#/$defs/tools"
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/grant"
+      }
+    },
+    "data_sources": {
+      "$ref": "#/$defs/tools"
+    },
+    "derived": {
+      "type": "object",
+      "required": [
+        "method",
+        "text_digest"
+      ],
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "text_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "cites": {
+          "description": "Citations for derived tiers, forbid and ask entries, keyed by JSON Pointer into this mandate (grants carry their own cites).",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/cite"
+          }
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "mandate_ref"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mandate_ref": {
+            "$ref": "#/$defs/sha256"
+          },
+          "level": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "parent_ref": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/sha256"
+        }
+      ]
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "format",
+        "level",
+        "kid",
+        "protected",
+        "signature"
+      ],
+      "properties": {
+        "format": {
+          "const": "jws-detached"
+        },
+        "level": {
+          "enum": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        "signer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kid": {
+          "type": "string"
+        },
+        "delegated": {
+          "type": "object",
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "under": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "protected": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string"
+        }
+      }
+    },
+    "extensions": {
+      "type": "object"
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tools",
+          "arg",
+          "max"
+        ],
+        "properties": {
+          "tools": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "arg": {
+            "type": "string"
+          },
+          "max": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "cites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/cite"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Caps across calls in the run: the sum of `arg` over allowed calls to `tools` must not exceed `max` (§8.5)."
+    },
+    "budgeted": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Standing mandates: the only tools a task mandate may put a call budget (max_calls) on. Absent: any tool."
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "omit": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "chunk_text",
+              "argument_values",
+              "outcome_content",
+              "rationale_text",
+              "claim_text"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Standing mandates: fields the recorder must never write inline (§4.6). Only tightens the recorder's policy."
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "cite": {
+      "type": "object",
+      "required": [
+        "section",
+        "line",
+        "text_hash"
+      ],
+      "properties": {
+        "section": {
+          "enum": [
+            "objective",
+            "permitted",
+            "prohibited",
+            "requires_approval",
+            "acceptance"
+          ]
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "origin": {
+      "type": "string",
+      "pattern": "^(user|mandate|agent|source:.+)$"
+    },
+    "constraint": {
+      "type": "object",
+      "properties": {
+        "equals": {},
+        "one_of": {
+          "type": "array",
+          "minItems": 1
+        },
+        "max": {
+          "type": "number"
+        },
+        "from": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/origin"
+          }
+        },
+        "path_glob": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "command": {
+          "type": "object",
+          "required": [
+            "prefix"
+          ],
+          "properties": {
+            "prefix": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "grant": {
+      "type": "object",
+      "required": [
+        "tool"
+      ],
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "idempotent_retry": {
+          "type": "boolean"
+        },
+        "args": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/constraint"
+          }
+        },
+        "cites": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cite"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

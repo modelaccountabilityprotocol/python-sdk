@@ -1,0 +1,57 @@
+{
+  "id": "tasks/norland-brief/v1",
+  "principal": "did:example:maria",
+  "kind": "task",
+  "level": "task",
+  "objective": "Prepare a market-entry brief for Acme e-bikes in Norland.",
+  "permitted": [],
+  "prohibited": [
+    "Do not contact third parties.",
+    "Do not make purchases."
+  ],
+  "requires_approval": [],
+  "acceptance": "The brief covers market size and regulations.",
+  "grants": [
+    {
+      "tool": "agent.delegate",
+      "max_calls": 4
+    },
+    {
+      "tool": "catalog.search",
+      "max_calls": 4,
+      "args": {
+        "query": {
+          "from": [
+            "user",
+            "agent"
+          ]
+        }
+      }
+    }
+  ],
+  "tiers": {
+    "read_only": [
+      "catalog.search"
+    ],
+    "consequential": [
+      "agent.delegate"
+    ]
+  },
+  "critical_args": {},
+  "forbid": [
+    "purchase"
+  ],
+  "ask": [],
+  "data_sources": [
+    "catalog.search"
+  ],
+  "parent_ref": null,
+  "signature": {
+    "format": "jws-detached",
+    "level": 1,
+    "signer": "did:example:maria",
+    "kid": "1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y",
+    "protected": "eyJhbGciOiJFZERTQSIsImtpZCI6IjFJRzJ0TUg3SjJ3Ykpabk9mOExKelFpdEtmN0xNdm9BRWxzdURNVk01NFkiLCJsZXZlbCI6MSwic2lnbmVyIjoiZGlkOmV4YW1wbGU6bWFyaWEifQ",
+    "signature": "ok6GF29i-YF41ma5gHZJJ5Dfa9wKZhSLSdAgo5TzFoaVr-J4d1VxK8YKOjGL5jZL_MxNQmYY8XfeZTwraO71CA"
+  }
+}

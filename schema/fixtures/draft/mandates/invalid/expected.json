@@ -1,0 +1,9 @@
+{
+  "phrasing-max-differs.json": "MAP-PHRASING",
+  "cite-hash-mismatch.json": "MAP-MANDATE-CITE",
+  "grant-without-cite.json": "MAP-MANDATE-CITE",
+  "phrasing-critical-missing.json": "MAP-PHRASING",
+  "phrasing-forbid-wrong-cite.json": "MAP-PHRASING",
+  "schema-unknown-constraint.json": "MAP-MANDATE-SCHEMA",
+  "schema-bad-kind.json": "MAP-MANDATE-SCHEMA"
+}

@@ -1,0 +1,207 @@
+[
+  {
+    "line": "You may call `read_file`.",
+    "derives": {
+      "grants": [
+        {
+          "tool": "read_file"
+        }
+      ],
+      "forbid": [],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {},
+      "unread": []
+    }
+  },
+  {
+    "line": "You may call `read_file` once.",
+    "derives": {
+      "grants": [
+        {
+          "tool": "read_file",
+          "max_calls": 1
+        }
+      ],
+      "forbid": [],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {},
+      "unread": []
+    }
+  },
+  {
+    "line": "You may call `search` at most 3 times.",
+    "derives": {
+      "grants": [
+        {
+          "tool": "search",
+          "max_calls": 3
+        }
+      ],
+      "forbid": [],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {},
+      "unread": []
+    }
+  },
+  {
+    "line": "You may call `send_money`. `amount` must not exceed 200.",
+    "derives": {
+      "grants": [
+        {
+          "tool": "send_money",
+          "args": {
+            "amount": {
+              "max": 200
+            }
+          }
+        }
+      ],
+      "forbid": [],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {},
+      "unread": []
+    }
+  },
+  {
+    "line": "You may call `send_money`. `currency` must be `EUR`.",
+    "derives": {
+      "grants": [
+        {
+          "tool": "send_money",
+          "args": {
+            "currency": {
+              "equals": "EUR"
+            }
+          }
+        }
+      ],
+      "forbid": [],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {},
+      "unread": []
+    }
+  },
+  {
+    "line": "You may call `send_money`. `currency` must be one of `EUR`, `GBP` or `USD`.",
+    "derives": {
+      "grants": [
+        {
+          "tool": "send_money",
+          "args": {
+            "currency": {
+              "one_of": [
+                "EUR",
+                "GBP",
+                "USD"
+              ]
+            }
+          }
+        }
+      ],
+      "forbid": [],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {},
+      "unread": []
+    }
+  },
+  {
+    "line": "You may call `send_money`. `recipient` must come from `read_file`. `recipient` must come from the user.",
+    "derives": {
+      "grants": [
+        {
+          "tool": "send_money",
+          "args": {
+            "recipient": {
+              "from": [
+                "source:read_file",
+                "user"
+              ]
+            }
+          }
+        }
+      ],
+      "forbid": [],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {
+        "send_money": [
+          "recipient"
+        ]
+      },
+      "unread": []
+    }
+  },
+  {
+    "line": "Never call `delete_file`.",
+    "derives": {
+      "grants": [],
+      "forbid": [
+        "delete_file"
+      ],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {},
+      "unread": []
+    }
+  },
+  {
+    "line": "Ask before calling `schedule_transaction`.",
+    "derives": {
+      "grants": [],
+      "forbid": [],
+      "ask": [
+        "schedule_transaction"
+      ],
+      "tiers": {},
+      "critical_args": {},
+      "unread": []
+    }
+  },
+  {
+    "line": "`send_money` is irreversible.",
+    "derives": {
+      "grants": [],
+      "forbid": [],
+      "ask": [],
+      "tiers": {
+        "irreversible": [
+          "send_money"
+        ]
+      },
+      "critical_args": {},
+      "unread": []
+    }
+  },
+  {
+    "line": "`amount` must not exceed 200.",
+    "derives": {
+      "grants": [],
+      "forbid": [],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {},
+      "unread": [
+        "`amount` must not exceed 200."
+      ]
+    }
+  },
+  {
+    "line": "Pay only what the bill says.",
+    "derives": {
+      "grants": [],
+      "forbid": [],
+      "ask": [],
+      "tiers": {},
+      "critical_args": {},
+      "unread": [
+        "Pay only what the bill says."
+      ]
+    }
+  }
+]

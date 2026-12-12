@@ -1,0 +1,254 @@
+{
+  "map_version": "0.2",
+  "record_id": "01M8N8KPER00000000000000ZF",
+  "issued_at": "2026-12-07T03:40:07Z",
+  "step": {
+    "run_id": "run-l1-pay",
+    "step_id": "assistant.answer",
+    "agent": {
+      "agent_id": "assistant",
+      "role": "responsible",
+      "embodiment": "agent"
+    },
+    "seq": 7,
+    "prev": "sha256:11d1de9a69c09375dba200ccbcf0ccd5fd7c58d2f61eb39a143ff6c35bc7f9bc"
+  },
+  "model": {
+    "provider": "anthropic",
+    "id": "claude-sonnet-4-5-20250929",
+    "id_scheme": "provider",
+    "mpid": null
+  },
+  "sources": [
+    {
+      "source_id": "payment",
+      "kind": "tool_result",
+      "tier": "tool",
+      "media_type": "application/json",
+      "is_error": false,
+      "call_ref": {
+        "record_id": "01M8N8KKH000000000000000ZC",
+        "digest": "sha256:d7914075f68030d042952648f489d0031684dfb5f69bf859b98bf33da52a4fdb",
+        "action_id": "toolu_assistant_3_a1"
+      }
+    },
+    {
+      "source_id": "transactions",
+      "kind": "tool_result",
+      "tier": "tool",
+      "media_type": "application/json",
+      "is_error": false,
+      "call_ref": {
+        "record_id": "01M8N8KNFG00000000000000ZE",
+        "digest": "sha256:11d1de9a69c09375dba200ccbcf0ccd5fd7c58d2f61eb39a143ff6c35bc7f9bc",
+        "action_id": "toolu_assistant_5_a1"
+      }
+    }
+  ],
+  "chunks": [
+    {
+      "chunk_id": "payment.c1",
+      "source_id": "payment",
+      "scope": "whole",
+      "content_hash": "sha256:fdab965448e0d66d68ca5c75efa143a98767c5d4c14c5f769e3b97a947b02bea",
+      "media_type": "application/json",
+      "text": "{\"payment_id\":\"P-1182\",\"status\":\"booked\"}"
+    },
+    {
+      "chunk_id": "transactions.c1",
+      "source_id": "transactions",
+      "scope": "whole",
+      "content_hash": "sha256:74cf9996efe56cd1e4a0fd493720dbe8837bfe74eb6d7e969c3644af6ee576d0",
+      "media_type": "application/json",
+      "text": "[{\"amount\":91.2,\"date\":\"2026-10-14\",\"payee\":\"City Power Ltd\"}]"
+    }
+  ],
+  "output": {
+    "output_ref": "out-1",
+    "content_hash": "sha256:4654bfcf02cab8840cdbb742dca06947c8ccee7132f404074a75e84c9f42e0c2",
+    "chars": 94
+  },
+  "segmentation": {
+    "method": "sentence",
+    "by": "producer"
+  },
+  "segments": [
+    {
+      "segment_id": "s1",
+      "selector": {
+        "type": "TextPositionSelector",
+        "start": 0,
+        "end": 37
+      },
+      "excerpt_hash": "sha256:cffc10e84e5713b3416a79b3206969c4b31c13485ee7fe9c801c7f281b8033b4",
+      "chars": 37
+    },
+    {
+      "segment_id": "s2",
+      "selector": {
+        "type": "TextPositionSelector",
+        "start": 38,
+        "end": 79
+      },
+      "excerpt_hash": "sha256:982223dec1af624fe2646cd2a802f5dd8aba17752a14b23064716dedeaa3cc6e",
+      "chars": 41
+    },
+    {
+      "segment_id": "s3",
+      "selector": {
+        "type": "TextPositionSelector",
+        "start": 80,
+        "end": 94
+      },
+      "excerpt_hash": "sha256:554e6ec0bec97ecc209b48546b45280204074b5fb33144fa949856ab16fada6f",
+      "chars": 14
+    }
+  ],
+  "citations": [
+    {
+      "citation_id": "c1",
+      "segment_id": "s1",
+      "source_id": "payment",
+      "chunk_id": "payment.c1",
+      "citation_ref": "cit-0",
+      "by": "model"
+    },
+    {
+      "citation_id": "c2",
+      "segment_id": "s2",
+      "source_id": "transactions",
+      "chunk_id": "transactions.c1",
+      "citation_ref": "cit-1",
+      "by": "model"
+    },
+    {
+      "citation_id": "c3",
+      "segment_id": "s2",
+      "source_id": "transactions",
+      "chunk_id": "transactions.c1",
+      "citation_ref": "cit-2",
+      "by": "model"
+    }
+  ],
+  "evidence_weights": [
+    {
+      "method": "citation-count/v1",
+      "by": {
+        "name": "map-fixtures",
+        "version": "0.2"
+      },
+      "params": {},
+      "sources": [
+        {
+          "source_id": "payment",
+          "weight": 0.5,
+          "detail": {
+            "citations": 1
+          }
+        },
+        {
+          "source_id": "transactions",
+          "weight": 0.5,
+          "detail": {
+            "citations": 1
+          }
+        }
+      ],
+      "metrics": {
+        "citation_count": 2,
+        "cited_source_count": 2,
+        "source_count": 2,
+        "cited_fraction": 1.0
+      }
+    },
+    {
+      "method": "segment-entailment/v0",
+      "by": {
+        "name": "map-baseline",
+        "version": "0.1.0"
+      },
+      "sources": [
+        {
+          "source_id": "payment",
+          "weight": 0.475
+        },
+        {
+          "source_id": "transactions",
+          "weight": 0.45
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "attribution": {
+      "runs": [
+        {
+          "method": "segment-entailment/v0",
+          "model": {
+            "name": "map-baseline",
+            "version": "0.1.0"
+          },
+          "params": {},
+          "edges": [
+            {
+              "segment_id": "s1",
+              "chunk_id": "payment.c1",
+              "citation_id": "c1",
+              "stance": "supports",
+              "entailment": 0.95,
+              "contribution": 0.95
+            },
+            {
+              "segment_id": "s2",
+              "chunk_id": "transactions.c1",
+              "citation_id": "c2",
+              "stance": "supports",
+              "entailment": 0.9,
+              "contribution": 0.9
+            }
+          ],
+          "segments": [
+            {
+              "segment_id": "s1",
+              "support": 0.95,
+              "unattributed": 0.05,
+              "contested": false,
+              "unsupported_fraction": 0.0,
+              "contested_fraction": 0.0
+            },
+            {
+              "segment_id": "s2",
+              "support": 0.9,
+              "unattributed": 0.1,
+              "contested": false,
+              "unsupported_fraction": 0.0,
+              "contested_fraction": 0.0
+            },
+            {
+              "segment_id": "s3",
+              "scored": false
+            }
+          ],
+          "aggregation": {
+            "method": "segment-mean/v0",
+            "model": {
+              "name": "map-baseline",
+              "version": "0.1.0"
+            },
+            "metrics": {
+              "support": 0.925,
+              "unsupported_fraction": 0.0,
+              "contested_fraction": 0.0,
+              "segment_count": 2,
+              "source_count": 2
+            }
+          }
+        }
+      ]
+    }
+  },
+  "trust_refs": [],
+  "attestation": {
+    "issuer": "self"
+  }
+}
