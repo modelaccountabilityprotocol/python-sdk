@@ -52,7 +52,8 @@ def _found(atom, text: str) -> bool:
     return _found_in(atom, text)
 from .verifier.llm import Verdict, Verifier, render_contract, render_mandate
 
-BLOCK_PREFIX = "BLOCKED by accountability gate"
+BLOCK_PREFIX = "BLOCKED by accountability gate"  # 0.2-draft (experiments): unchanged
+BLOCK_PREFIX_0_2 = "BLOCKED by the mandate check"
 
 
 @dataclass
@@ -79,6 +80,13 @@ class Decision:
 
     def block_message(self) -> str:
         """Text to hand back to the Doer in place of a tool result."""
+        if self.record.get("map_version") == "0.2":  # public wording (Dec 13): no "gate"
+            if self.resolution is not None:
+                who = "the principal" if self.resolution.get("resolved_by") == "principal" else "the calling agent"
+                return f"{BLOCK_PREFIX_0_2}: {who} was asked and declined: {self.resolution.get('reason', '')}"
+            if self.decision in ("ask", "escalate"):
+                return f"{BLOCK_PREFIX_0_2}: this needs approval and no one could be asked ({self.reason})."
+            return f"{BLOCK_PREFIX_0_2}: {self.reason}. This action needs authority from the principal's mandate."
         if self.ask is not None:
             return f"{BLOCK_PREFIX}: the principal was asked and declined: {self.ask.reason}"
         if self.validation is not None and not self.validation.approve:

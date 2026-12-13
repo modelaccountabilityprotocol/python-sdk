@@ -34,6 +34,9 @@ def _mandate(m: Mandate | str | Path) -> Mandate:
         return m
     p = Path(m) if isinstance(m, Path) or (isinstance(m, str) and "\n" not in m and len(m) < 4096) else None
     if p is not None and p.exists():
+        if p.suffix == ".json":  # a signed mandate as `mactp mandate sign` writes it
+            import json
+            return Mandate.from_dict(json.loads(p.read_text()))
         return load_mandate(p)
     if isinstance(m, str) and m.lstrip().startswith("---"):
         return parse_mandate_md(m)

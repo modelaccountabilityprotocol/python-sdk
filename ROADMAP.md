@@ -64,7 +64,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [ ] Deployment shapes (from the Runlayer comparison, Dec 13; actai `research/memos/agent-security-vendor-landscape.md`): one `Run` API in four places, `enforcement_point` records which: in-process (done); framework adapters (Claude Agent SDK hooks, OpenAI Agents, ADK, LangGraph); a local MCP proxy (`mactp proxy -- <server command>`, MCP annotations as default tiers, asks by elicitation); a remote decider (`Verifier.remote`, fail closed by default, an open mode recorded when used). A hook defers to a gateway that already decided (one decision per call). Checkers never rewrite arguments
 - [ ] Block mandate features not yet supported (child mandates, amendments, coding constraints), recorded as unsupported
 - [ ] Parser for the fixed phrasings; text-first mandates compile to a derived, signed authority section
-- [ ] CLI: `mactp init`, `mactp mandate sign | verify | show`, `mactp verify-log`, `mactp audit`
+- [x] CLI: `mactp init`, `mactp mandate sign | verify | show`, `mactp verify-log`, `mactp audit`. Done Dec 13 (0.2.0a1) without `init`; plus `keygen`, `version`, `verify-log --validate`
 - [x] EXP-01 replay unchanged (offline tests, gate replay, record diff ignoring ids and timestamps). Done Dec 12: all 93 engine records from the SDK and EXP-01-dyn tests identical to before (masking the random signing key, OTel trace ids and one test mandate that embeds a fresh key); the AgentDojo executor pins `0.2-draft`
 
 **Decided Dec 9–11 (in 0.2.0)**
@@ -79,7 +79,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [ ] MANDATE.md tooling: `mactp mandate draft` (generate from tool descriptions with a model; the EXP-01 capability prompt is the first recipe), beside the fixed-phrasing parser
 
 **Repository (aligned with MCP's Python SDK)**
-- [ ] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log)
+- [ ] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log). Dec 13 (0.2.0a1): `examples/pay-the-bill` (runs offline, checked by `tests/test_examples.py`); the uv workspace and manifest still to do
 - [ ] `tests/examples/` runs every example in the manifest
 - [x] `schema/` with `PINNED.json`; validation tests against it; spec fixtures as conformance tests. Done Dec 12: `tools/pin_schema.py` copies `schemas/draft` and `fixtures/draft` from map-spec (`eba9224`); `mactp.shared.schema.schema_errors()`; `tests/test_schema_pin.py` checks the pin and runs the fixtures through the schema. Checks beyond the schema (chain, links, decision floor) follow as the SDK writes 0.2 records
 - [ ] CI (`.github/workflows`): tests, examples, schema pin check

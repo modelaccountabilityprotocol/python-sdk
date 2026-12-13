@@ -11,7 +11,7 @@ Import rule: ``shared`` imports neither ``server`` nor ``client``; ``server`` ne
 imports ``client``. The package boundary is the trust boundary.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0a1"
 
 __all__ = ["Blocked", "Call", "Run", "run"]
 

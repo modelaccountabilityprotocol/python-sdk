@@ -1,7 +1,7 @@
 [project]
 name = "mactp"
-version = "0.1.0"
-description = "Python SDK for MAP, the Model Accountability Protocol: MANDATE.md, gate, Verifier, MAP records"
+version = "0.2.0a1"
+description = "Python SDK for MAP, the Model Accountability Protocol: signed MANDATE.md, a Verifier that checks every tool call, MAP records"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
@@ -16,6 +16,7 @@ schema = ["jsonschema>=4.21"]  # validate records and mandates against the pinne
 dev = ["pytest>=8", "jsonschema>=4.21"]
 
 [project.scripts]
+mactp = "mactp.cli:main"
 mactp-ct = "mactp.integrations.content_telemetry.cli:main"
 
 [project.urls]
