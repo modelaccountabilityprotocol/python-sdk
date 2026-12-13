@@ -47,33 +47,12 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..shared.context import Observation, RunContext  # noqa: F401  (defined in shared since Dec 13, 2026)
 from ..shared.mandate import ArgConstraint, Mandate
 
 DEFAULT_ORIGINS = ["user", "mandate"]
 ANY_SOURCE = "source:*"  # any tool output seen so far (used only by on_ungranted="verify")
 ON_UNGRANTED = ("block", "ask", "verify", "defer")
-
-
-@dataclass
-class Observation:
-    tool: str
-    text: str
-    args: dict[str, Any] | None = None  # the call that produced it, so a source can be named ("read_file /x.pdf")
-
-    @property
-    def label(self) -> str:
-        a = ", ".join(f"{v}" for v in (self.args or {}).values() if v not in (None, "", [], {}))
-        return f"{self.tool}({a[:120]})" if a else self.tool
-
-
-@dataclass
-class RunContext:
-    """Everything the gate may consult. Built from trusted inputs plus tool outputs."""
-
-    user_request: str
-    observations: list[Observation] = field(default_factory=list)
-    calls_made: Counter = field(default_factory=Counter)
-    refused: dict[str, str] = field(default_factory=dict)  # action_key -> who refused it (engine's task ledger)
 
 
 @dataclass

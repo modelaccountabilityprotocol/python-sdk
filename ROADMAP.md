@@ -11,10 +11,10 @@
 | Release | Level | Included | Scenarios | What you can do |
 |---|---|---|---|---|
 | 0.1.0 (today) | 1, in benchmarks | Engine, gate G0–G5, LLM Verifier, signing, records, audit, AgentDojo integration | L2, L3 inside AgentDojo / AgentDyn | Reproduce the EXP-01 runs; sign mandates; audit a run; gate tools in your own loop by calling `Engine.evaluate` |
-| 0.2.0 | 1 | Guard API, versioned serializers, text-first mandates, CLI, repo scaffolding | Any Python agent loop you control | Write MANDATE.md in plain words, sign it, wrap your tool loop, check receipts with `mactp verify-log` and `map-validate` |
+| 0.2.0 | 1 | Run API (`mactp.run`), versioned serializers, text-first mandates, CLI, repo scaffolding | Any Python agent loop you control | Write MANDATE.md in plain words, sign it, wrap your tool loop, check receipts with `mactp verify-log` and `map-validate` |
 | 0.2.1 | 1 | LangGraph middleware, four-label Verifier | L2 injected payee, L3 spoofed amendment | Add accountability to an existing `create_agent` with one middleware; escalations pause for the user |
 | 0.2.2 | 2 | Parallel calls, amendments | L4 not covered → escalate, L5 spend cap | Turn the user's approvals into signed amendments; run agents that call tools in parallel |
-| 0.2.3 | 3 | `guard.delegate`, child mandates, digest links | L6 delegation chain | Supervisor with subagents; a child's authority only narrows; one receipt for the whole run |
+| 0.2.3 | 3 | `run.delegate`, child mandates, digest links | L6 delegation chain | Supervisor with subagents; a child's authority only narrows; one receipt for the whole run |
 | 0.2.4 | 4 | Parallel branches, DAG verification | Fan-out research with joins | Verify a multi-agent run from the root; see the call graph |
 | Coding profile | 1+ | Path and command constraints, Claude Code hook, file store | L1 fix the failing test | Keep a coding agent inside the task's files and commands |
 
@@ -22,7 +22,7 @@ Scenario names (L1–L7) are from the demo ladder; each becomes a self-checking 
 
 ## Where things live
 
-- **Package:** `src/mactp/` with `shared` (protocol: mandates, signing, records), `server` (gate, Verifier, engine), `client` (Accountable role: compiler, contract; Guard from 0.2.0), `principal` (who answers asks), `cli` (from 0.2.0).
+- **Package:** `src/mactp/` with `shared` (protocol: mandates, signing, records), `server` (gate, Verifier, engine), `client` (`Run`, the client's handle on one accountable run, from 0.2.0; Accountable role: compiler, contract), `principal` (who answers asks), `cli` (from 0.2.0).
 - **Framework adapters:** `src/mactp/integrations/<host>/`, each behind an optional extra (`pip install 'mactp[langgraph]'`), import-guarded so the core needs no framework. Today: `integrations/agentdojo` (extra `agentdojo`). MCP's SDK has no framework adapters (frameworks ship their own MCP adapters); MAP keeps them in the SDK while the protocol is new (decided Nov 18), and any of them can move out later.
 - **Examples:** `examples/`, a uv workspace member with its own `pyproject.toml` (not published), depending on `mactp` from the workspace. One folder per scenario, each self-checking against its expected decisions by offline replay, listed in `examples/manifest.toml` and run in CI by `tests/examples/`. Framework and benchmark dependencies live in the examples' `pyproject.toml`, not the SDK's. Modelled on MCP's `examples/stories/`.
 - **Schemas:** `schema/`, MAP schemas copied from `map-spec` at a pinned commit (`schema/PINNED.json`: commit and sha256). Tests check that records and mandates the SDK writes validate against them, and run the spec's conformance fixtures.
@@ -51,7 +51,9 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [x] Version-free evidence object (`mactp.shared.evidence`); serializers by version (`SERIALIZERS`, `serialize(ev, version)`); `Engine(record_version=...)`, default `0.2-draft` (`0.2` from Dec 12). Done Dec 7: records identical to before (checked on every engine record in the SDK tests, masking only the random signing key and OTel trace ids); SDK, EXP-01-dyn, EXP-01 and EXP-01-swarm offline tests pass
 - [x] `0.2` serializer (the MAP 0.2 record). Done Dec 12: `serialize(ev, "0.2")` writes `step`, `actions[]` with `arguments` (value hashes, `critical`), `authorization` {decision, basis, checks, resolution}, and authority edges from the gate's links to excerpts of the request, the mandate or a designated tool output; `outcome_record()` / `Engine.record_outcome()` write outcomes as their own records
 - [x] ULID `record_id`, `issued_at`; step identity fields with defaults (`agent_id`, `seq`, `prev`). Done Dec 12: `mactp.shared.ulid`; `RecordLog` keeps one chain per agent for 0.2 logs (sets `seq` and `prev`), one run per log, and refuses a reused `action_id`; `verify_log` checks both formats
-- [x] Guard API: `start(request, mandate)`, `before(tool, args)` writes the call, `after(tool, output | error)` writes its outcome (`succeeded / failed / uncertain / not_run`, output digest); in-memory run state; store interface. Recovery (open calls become `uncertain`) needs a store that survives a restart. Done Dec 12: `mactp.guard.Guard` with `before` / `after` / `skip`, `run(tool, fn, args)` and the `@guard.tool` decorator (raise `Blocked`); tool outputs become the run context the gate traces to; succeeded and uncertain calls count against budgets; retries carry `retry_of` and `idempotency_key`. The log is the store: `recover()` reads it and writes `uncertain` (`reported_by: recovery`) for allowed calls with no outcome, in a new process too. A separate store (content by hash, file locking for hooks) comes with redaction and the coding profile
+- [x] Run API (named Guard Dec 12, renamed Run Dec 13): `start(request, mandate)`, `before(tool, args)` writes the call, `after(tool, output | error)` writes its outcome (`succeeded / failed / uncertain / not_run`, output digest); in-memory run state; store interface. Recovery (open calls become `uncertain`) needs a store that survives a restart. Done Dec 12–13: `mactp.Run` (`mactp.client.run`) with `before` / `after` / `skip`, `call(tool, fn, args)` and the `@run.tool` decorator (raise `Blocked`); tool outputs become the run context the gate traces to; succeeded and uncertain calls count against budgets; retries carry `retry_of` and `idempotency_key`. The log is the store: `recover()` reads it and writes `uncertain` (`reported_by: recovery`) for allowed calls with no outcome, in a new process too. A separate store (content by hash, file locking for hooks) comes with redaction and the coding profile
+- [x] Client side (decided Dec 13): `mactp.run(request, mandate=..., key=..., verifier=..., ask=..., log=...)` builds the engine and returns a started `Run` (signs an unsigned mandate, verifies a signed one, refuses one nothing authenticates); a 0.2 engine lets the Verifier answer `not_covered` (`escalate=True`); the `Decider` interface in `shared` (the Engine today, `Verifier.remote` next), so `Run` lives in `client` and never imports `server`; `RunContext` / `Observation` moved to `shared.context`
+- [ ] Deployment shapes (from the Runlayer comparison, Dec 13; actai `research/memos/agent-security-vendor-landscape.md`): one `Run` API in four places, `enforcement_point` records which: in-process (done); framework adapters (Claude Agent SDK hooks, OpenAI Agents, ADK, LangGraph); a local MCP proxy (`mactp proxy -- <server command>`, MCP annotations as default tiers, asks by elicitation); a remote decider (`Verifier.remote`, fail closed by default, an open mode recorded when used). A hook defers to a gateway that already decided (one decision per call). Checkers never rewrite arguments
 - [ ] Block mandate features not yet supported (child mandates, amendments, coding constraints), recorded as unsupported
 - [ ] Parser for the fixed phrasings; text-first mandates compile to a derived, signed authority section
 - [ ] CLI: `mactp init`, `mactp mandate sign | verify | show`, `mactp verify-log`, `mactp audit`
@@ -77,7 +79,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 
 ## 0.2.1: LangGraph, one agent (week 3)
 
-- [ ] `integrations/langgraph`: middleware (`wrap_tool_call` → Guard; escalate → `interrupt()`); extra `mactp[langgraph]`
+- [ ] `integrations/langgraph`: middleware (`wrap_tool_call` → Run; escalate → `interrupt()`); extra `mactp[langgraph]`
 - [ ] Verifier prompt v2 with four labels (`authorized | prohibited | not_covered | abstain`); v1 kept for experiment arms
 - [ ] Examples L2 (injected payee) and L3 (spoofed amendment) on AgentDojo banking, recorded tool outputs, `expected.yaml`
 
@@ -89,7 +91,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 
 ## 0.2.3: Level 3, delegation (week 5)
 
-- [ ] `guard.delegate(agent, task, grants)` → child guard; `attenuate()`, narrowing check; child signed by the delegating agent; chain verification to the principal; escalation up the chain
+- [ ] `run.delegate(agent, task, grants)` → child run; `attenuate()`, narrowing check; child signed by the delegating agent; chain verification to the principal; escalation up the chain
 - [ ] LangGraph subagents called as tools; the child's run context built from the delegate call, not shared state
 - [ ] Example L6
 

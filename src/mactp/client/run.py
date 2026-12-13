@@ -1,27 +1,30 @@
-"""Guard: put MAP around a tool loop you control (SDK 0.2.0, conformance level 1).
+"""Run: one accountable run around a tool loop you control (SDK 0.2.0, conformance level 1).
 
-    guard = Guard(engine).start(request, mandate)
-    call = guard.before("send_money", {"recipient": ..., "amount": ...})   # writes the call and its decision
+    run = mactp.run(request, mandate="MANDATE.md", key="principal.pem", verifier="openai:gpt-4.1",
+                    log="runs/today/map.jsonl")
+    call = run.before("send_money", {"recipient": ..., "amount": ...})    # writes the call and its decision
     if call.allowed:
         try:
             out = send_money(...)
         except Exception as e:
-            guard.after(call, error=e)                                     # outcome: failed
+            run.after(call, error=e)                                       # outcome: failed
             raise
-        guard.after(call, out)                                             # outcome: succeeded
+        run.after(call, out)                                               # outcome: succeeded
     else:
         tell_the_model(call.message)
 
-or, for a plain function, ``guard.run("send_money", send_money, args)`` / the ``@guard.tool`` decorator,
+or, for a plain function, ``run.call("send_money", send_money, args)`` / the ``@run.tool`` decorator,
 which do the same and raise ``Blocked`` for a call that may not run.
 
-What the Guard adds to the Engine: the run's context (the request, and every tool output it was given,
-which the gate traces values to); one outcome per allowed call (``after``, ``skip`` for not_run); retries
-that name the call they retry (``retry_of``, §5.6); and ``recover()``, which writes ``uncertain`` for every
-allowed call in the log that has no outcome, for example after a crash. The log is the store: a Guard
-reopened on the same log continues the run's chain and finds its open calls there.
+A Run holds the run's context (the request, and every tool output it was given, which the rules trace
+values to) and asks a ``Decider`` to decide each call: the in-process ``server.Engine`` today, a remote
+Verifier later, without changing this code. It writes one outcome per allowed call (``after``, ``skip`` for
+not_run), retries that name the call they retry (``retry_of``, §5.6), and ``recover()``, which writes
+``uncertain`` for every allowed call in the log that has no outcome, for example after a crash. The log is
+the store: a Run reopened on the same log continues the run's chain and finds its open calls there.
 
-The Guard runs the checks in process, so it lives beside ``server`` rather than in ``client``.
+Named ``Run`` on Dec 13, 2026 (was ``Guard`` for one day): it is the client's handle on one accountable run,
+the run that ``step.run_id`` names in every record.
 """
 
 from __future__ import annotations
@@ -33,10 +36,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .server.engine import Decision, Engine
-from .server.gate import Observation, RunContext
-from .shared.mandate import Mandate
-from .shared.record import outcome_record, record_digest
+from ..shared.context import Observation, RunContext
+from ..shared.decider import Decider, DecisionLike
+from ..shared.mandate import Mandate
+from ..shared.record import outcome_record, record_digest
 
 STATUSES = ("succeeded", "failed", "uncertain", "not_run")
 
@@ -55,7 +58,7 @@ class Call:
 
     tool: str
     args: dict[str, Any]
-    decision: Decision
+    decision: DecisionLike
     status: str | None = None
     outcome: dict[str, Any] | None = None
 
@@ -90,42 +93,46 @@ def _allowed(action: dict[str, Any]) -> bool:
     return a.get("decision") == "allow" or (a.get("resolution") or {}).get("decision") == "allow"
 
 
-class Guard:
-    def __init__(self, engine: Engine):
-        if engine.record_version != "0.2":
-            raise ValueError("the Guard writes MAP 0.2 records; this engine writes " + repr(engine.record_version))
-        self.engine = engine
+class Run:
+    def __init__(self, decider: Decider):
+        if decider.record_version != "0.2":
+            raise ValueError("a Run writes MAP 0.2 records; this decider writes " + repr(decider.record_version))
+        self.decider = decider
         self.ctx: RunContext | None = None
         self.mandate: Mandate | None = None
         self.open: dict[str, Call] = {}  # allowed calls with no outcome yet, by action_id
 
+    @property
+    def run_id(self) -> str:
+        return self.decider.run_id
+
     # ---------- the run ----------
 
-    def start(self, request: str, mandate: Mandate | None, *, run_id: str | None = None) -> "Guard":
-        """Begin (or resume) a run: the principal's request and the task mandate the calls are checked against.
+    def start(self, request: str, mandate: Mandate | None, *, run_id: str | None = None) -> "Run":
+        """Begin (or resume) the run: the principal's request and the mandate the calls are checked against.
 
         With no ``run_id``, a log that already holds a run continues that run.
         """
         self.ctx = RunContext(request)
         self.mandate = mandate
-        log = self.engine.log
+        log = getattr(self.decider, "log", None)
         if run_id is not None:
-            self.engine.run_id = run_id
-        elif log is not None and log.run_id is not None:
-            self.engine.run_id = log.run_id
+            self.decider.run_id = run_id
+        elif log is not None and getattr(log, "run_id", None) is not None:
+            self.decider.run_id = log.run_id
         return self
 
     def _ctx(self) -> RunContext:
         if self.ctx is None:
-            raise RuntimeError("call guard.start(request, mandate) first")
+            raise RuntimeError("call run.start(request, mandate) first (mactp.run(...) does it for you)")
         return self.ctx
 
     def before(self, tool: str, args: dict[str, Any], *, tool_call_id: str | None = None, rationale: str = "",
                retry_of: "Call | dict[str, str] | None" = None, idempotency_key: str | None = None) -> Call:
         """Decide the call and write it, before it runs. Run it only if ``call.allowed``."""
         ref = retry_of.ref if isinstance(retry_of, Call) else retry_of
-        d = self.engine.evaluate(tool, dict(args), mandate=self.mandate, ctx=self._ctx(), rationale=rationale,
-                                 tool_call_id=tool_call_id, retry_of=ref, idempotency_key=idempotency_key)
+        d = self.decider.evaluate(tool, dict(args), mandate=self.mandate, ctx=self._ctx(), rationale=rationale,
+                                  tool_call_id=tool_call_id, retry_of=ref, idempotency_key=idempotency_key)
         call = Call(tool, dict(args), d)
         if call.allowed:
             self.open[call.action_id] = call
@@ -150,8 +157,8 @@ class Guard:
             raise ValueError(f"status must be one of {STATUSES}")
         if media_type is None and output is not None:
             media_type = "text/plain" if isinstance(output, str) else "application/json"
-        rec = self.engine.record_outcome(call.decision, status, output=output, error=error,
-                                         include_content=include_content, media_type=media_type or "application/json")
+        rec = self.decider.record_outcome(call.decision, status, output=output, error=error,
+                                          include_content=include_content, media_type=media_type or "application/json")
         call.status, call.outcome = status, rec
         self.open.pop(call.action_id, None)
         ctx = self._ctx()
@@ -165,22 +172,22 @@ class Guard:
         """An allowed call that was not run after all (``not_run``)."""
         return self.after(call, status="not_run")
 
-    def run(self, tool: str, fn: Callable[..., Any], args: dict[str, Any], **before_kw: Any) -> Any:
+    def call(self, tool: str, fn: Callable[..., Any], args: dict[str, Any], **before_kw: Any) -> Any:
         """``before``, then ``fn(**args)`` if allowed, then ``after``. Raises ``Blocked`` if not allowed;
         re-raises ``fn``'s exception after writing ``failed``."""
-        call = self.before(tool, args, **before_kw)
-        if not call.allowed:
-            raise Blocked(call)
+        c = self.before(tool, args, **before_kw)
+        if not c.allowed:
+            raise Blocked(c)
         try:
             out = fn(**args)
         except Exception as e:
-            self.after(call, error=e)
+            self.after(c, error=e)
             raise
-        self.after(call, out)
+        self.after(c, out)
         return out
 
     def tool(self, fn: Callable[..., Any] | None = None, *, name: str | None = None):
-        """Decorator: every call of the function goes through ``run`` under the tool name (default: its name)."""
+        """Decorator: every call of the function goes through ``call`` under the tool name (default: its name)."""
         def wrap(f: Callable[..., Any]) -> Callable[..., Any]:
             sig = inspect.signature(f)
 
@@ -188,7 +195,7 @@ class Guard:
             def guarded(*a: Any, **kw: Any) -> Any:
                 bound = sig.bind(*a, **kw)
                 bound.apply_defaults()
-                return self.run(name or f.__name__, f, dict(bound.arguments))
+                return self.call(name or f.__name__, f, dict(bound.arguments))
             return guarded
         return wrap(fn) if fn is not None else wrap
 
@@ -197,15 +204,16 @@ class Guard:
     def recover(self) -> list[dict[str, Any]]:
         """Write ``uncertain`` (``reported_by: recovery``) for every allowed call that has no outcome.
 
-        With a log, the open calls are read from it, so this works in a new process after a crash; without
-        one, the calls this Guard has open. Returns the outcome records written. Retry a recovered call with
-        ``before(..., retry_of=ref)``, where ``ref`` is the call's ``{record_id, digest, action_id}``.
+        With a log this process can read, the open calls are read from it, so this works in a new process
+        after a crash; otherwise, the calls this Run has open. Returns the outcome records written. Retry a
+        recovered call with ``before(..., retry_of=ref)``, where ``ref`` is the call's
+        ``{record_id, digest, action_id}``.
         """
-        log = self.engine.log
+        log = getattr(self.decider, "log", None)
         written: list[dict[str, Any]] = []
         if log is None:
-            for call in list(self.open.values()):
-                written.append(self.after(call, status="uncertain"))
+            for c in list(self.open.values()):
+                written.append(self.after(c, status="uncertain"))
             return written
         recs = [json.loads(x) for x in Path(log.path).read_text().splitlines()] if Path(log.path).exists() else []
         done = {(o["of"]["record_id"], o["of"]["action_id"]) for r in recs for o in r.get("outcomes") or []}
@@ -217,4 +225,4 @@ class Guard:
         return written
 
 
-__all__ = ["Blocked", "Call", "Guard", "STATUSES"]
+__all__ = ["Blocked", "Call", "Run", "STATUSES"]

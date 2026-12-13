@@ -135,6 +135,10 @@ class Engine:
         # cannot decide either; then the principal (``ask_resolver``) is asked.
         self.escalate_resolver = escalate_resolver
         self.enforcement_point = enforcement_point
+        if record_version == "0.2" and verifier is not None and getattr(verifier, "mode", None) in ("mandate", "verify"):
+            # MAP 0.2: the text check must be able to answer not_covered, which escalates (§8.7). Without it the
+            # Verifier only approves or denies (the EXP-01 arms that set escalate=False pin 0.2-draft).
+            verifier.escalate = True
         if record_version == "0.2" and gate is not None:
             if gate.on_ungranted is None:
                 gate.on_ungranted = "defer"

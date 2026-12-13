@@ -2,12 +2,26 @@
 
     shared/        the protocol: MANDATE.md format, signing, MAP records. No model calls.
     server/        the checking side: gate (G0-G4), Verifier, and the Engine that runs them.
-    client/        the checked side: the Accountable role's mandate compiler.
+    client/        the checked side: ``Run`` (one accountable run) and the Accountable role's compiler.
     integrations/  one adapter per host framework (agentdojo today).
     llm.py         provider-agnostic JSON completion used by the Verifier and the compiler.
+    local.py       ``mactp.run(...)``: wires a Run to an in-process Engine in one call.
 
 Import rule: ``shared`` imports neither ``server`` nor ``client``; ``server`` never
 imports ``client``. The package boundary is the trust boundary.
 """
 
 __version__ = "0.1.0"
+
+__all__ = ["Blocked", "Call", "Run", "run"]
+
+
+def __getattr__(name: str):
+    """``mactp.run(...)`` and ``mactp.Run`` without importing the whole package on ``import mactp``."""
+    if name == "run":
+        from .local import run
+        return run
+    if name in ("Run", "Call", "Blocked"):
+        from .client import run as _r
+        return getattr(_r, name)
+    raise AttributeError(f"module 'mactp' has no attribute {name!r}")
