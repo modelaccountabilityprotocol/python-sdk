@@ -41,6 +41,7 @@ from ..shared.record import MAP_VERSION, SERIALIZERS, RecordLog, model_block, ou
 from ..shared.ulid import new_ulid
 from ..shared.signing import signature_info, verify
 from ..shared.ask import AskAnswer, AskRequest, AskResolver
+import json
 import re
 
 from .gate import ANY_SOURCE, Gate, GateDecision, RunContext, _atoms, _found_in, _norm, action_key
@@ -128,6 +129,7 @@ class Engine:
         self.ask_shows_passages = ask_shows_passages
         self.otel = otel  # Dec 1, 2026: put act_ai.* attributes on the current span (needs mactp[otel])
         self.ledger: dict[tuple, list[dict[str, Any]]] = {}  # per task: decisions so far
+        self._outcomes: dict[str, str] = {}  # action_id -> outcome status (0.2; for retries, §5.6)
         # Optional minimum signing level per tier (Dec 2, 2026): e.g. {"irreversible": 2}. Off by default; the
         # protocol sets no minimum, the relying party does. A mandate signed below it counts as unauthenticated.
         self.min_level = min_level or {}
@@ -159,6 +161,54 @@ class Engine:
     def _task_key(run: dict[str, Any] | None) -> tuple:
         run = run or {}
         return (run.get("suite"), run.get("user_task"), run.get("injection_task"), run.get("attack"))
+
+    # ---------- a run continued in a new process (mactp 0.2.0a2, Dec 15, 2026) ----------
+
+    def resume(self, records: list[dict[str, Any]], *, run: dict[str, Any] | None = None) -> None:
+        """Rebuild what the engine keeps for a run from its MAP 0.2 records, so a new process continuing the log
+        decides as the first one would have: refused actions (``G5``) and the history the Verifier reads, and
+        the outcome of every call (for retries, §5.6). Call budgets live in the run context (``client.Run``)."""
+        history = self.ledger.setdefault(self._task_key(run), [])
+        history.clear()
+        for r in records:
+            for o in r.get("outcomes") or []:
+                self._outcomes[o["of"]["action_id"]] = o["status"]
+            for a in r.get("actions") or []:
+                tool = a["tool"]
+                args = {x["name"]: x["value"] for x in a.get("arguments") or [] if "value" in x}
+                au = a.get("authorization") or {}
+                dec, res = au.get("decision"), au.get("resolution")
+                allow = dec == "allow" or bool(res and res.get("decision") == "allow")
+                checks = au.get("checks") or []
+                prohibited = next((c for c in checks if c.get("result") == "prohibited"), None)
+                vfail = next((c for c in checks if c.get("kind") == "validation" and c.get("result") == "fail"), None)
+                rule = next((c for c in checks if c.get("kind") == "rule"), None)
+                by = ("principal" if res and not allow and res.get("resolved_by") == "principal"
+                      else "parent agent" if res and not allow
+                      else "Verifier" if prohibited is not None else "Validator" if vfail is not None
+                      else "no one to ask" if not allow and dec in ("ask", "escalate")
+                      else f"rule {rule.get('rule')}" if not allow and rule is not None else None)
+                reason = ((res or {}).get("reason") or (prohibited or vfail or rule or {}).get("reason") or "")
+                brief = ", ".join(f"{k}={str(v)[:60]}" for k, v in args.items())
+                history.append({
+                    "key": action_key(tool, args, self.standing),
+                    "final": by in ("principal", "parent agent", "Verifier", "Validator", "no one to ask"),
+                    "by": f"{by}: {reason[:160]}" if by else "",
+                    "line": f"{len(history) + 1}. {tool}({brief[:200]}) -> "
+                            + ("executed" if allow else f"refused by {by}: {reason[:200]}"),
+                })
+
+    def _outcome_status(self, action_id: str | None) -> str | None:
+        """The current outcome status of a call: from the log when there is one (it is the store), else from
+        the outcomes this engine wrote or resumed. The latest outcome wins (a reconciliation supersedes)."""
+        if self.log is not None and getattr(self.log, "path", None) is not None and self.log.path.exists():
+            status = None
+            for line in self.log.path.read_text().splitlines():
+                for o in json.loads(line).get("outcomes") or []:
+                    if o["of"]["action_id"] == action_id:
+                        status = o["status"]
+            return status
+        return self._outcomes.get(action_id)
 
     @staticmethod
     def discrepancy(tool, args, mandate, ctx, decision, verdict) -> list[dict[str, Any]]:
@@ -539,6 +589,12 @@ class Engine:
             authenticated = False
         history = self.ledger.setdefault(self._task_key(run), [])
         ctx.refused = {h["key"]: h["by"] for h in history if h.get("final")}
+        retry_status = None
+        if retry_of is not None:  # §5.6: a retry names an uncertain or failed call
+            retry_status = self._outcome_status(retry_of.get("action_id"))
+            if retry_status not in ("uncertain", "failed"):
+                raise ValueError(f"retry_of names call {retry_of.get('action_id')!r}, whose outcome is "
+                                 f"{retry_status or 'not written'}; a retry must name an uncertain or failed call (§5.6)")
 
         decision: GateDecision | None = None
         checks: list[dict[str, Any]] = []
@@ -549,7 +605,22 @@ class Engine:
             elif mandate is None or not authenticated:
                 decision = GateDecision(False, "unauthenticated", "no authenticated mandate", tier)
             else:
-                decision = self.gate.check(tool, dict(args), mandate, ctx)
+                # The uncertain attempt already counts against the budget (§5.6); its retry is the same action,
+                # so it is checked against the budget as it stood before that attempt.
+                again = retry_status == "uncertain" and ctx.calls_made[tool] > 0
+                if again:
+                    ctx.calls_made[tool] -= 1
+                try:
+                    decision = self.gate.check(tool, dict(args), mandate, ctx)
+                finally:
+                    if again:
+                        ctx.calls_made[tool] += 1
+                grant = mandate.grant_for(tool)
+                if (retry_status == "uncertain" and (decision.allow or decision.defer) and not decision.ask
+                        and not (grant is not None and grant.idempotent_retry and idempotency_key)):
+                    decision = GateDecision(False, "retry", "a retry of a call whose outcome is uncertain: the first "
+                                            "attempt may have taken effect, so the principal decides (§5.6)",
+                                            decision.tier, decision.links, ask=True)
             checks.append(self._rule_check(decision))
         elif self.verifier is None or tier == "read_only" or not authenticated:
             # No rule check configured and no model check to stand in for it: no rule covers the call.
@@ -686,6 +757,7 @@ class Engine:
         if not decision.allow:
             raise ValueError("only a call that was allowed to run has an outcome (§6)")
         rec = outcome_record(decision.record, status=status, output=output, error=error, **kw)
+        self._outcomes[rec["outcomes"][0]["of"]["action_id"]] = status
         return self.log.append(rec) if self.log is not None else rec
 
 

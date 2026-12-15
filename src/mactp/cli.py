@@ -4,7 +4,9 @@
     mactp mandate sign MANDATE.md --key KEY.pem  sign a mandate; writes MANDATE.signed.json
     mactp mandate verify SIGNED.json --key KEY.pem | --pubkey PUB.pem
     mactp mandate show MANDATE.md | SIGNED.json  what the mandate says, as the checks read it
-    mactp verify-log map.jsonl [--validate]      the record chain; with --validate, map-validate's checks too
+    mactp verify-log map.jsonl [--validate] [--receipt R]
+                                                 the record chain; with --validate, map-validate's checks too;
+                                                 with --receipt, that the log still matches the run's receipt
     mactp audit RUN_FOLDER ...                   a run folder: chain, mandates, signatures, keys
     mactp version
 
@@ -99,10 +101,20 @@ def _show(a: argparse.Namespace) -> int:
 def _verify_log(a: argparse.Namespace) -> int:
     from .shared.record import verify_log
 
+    if not Path(a.log).exists():
+        print(f"FAIL  {a.log}: no such file")
+        return 1
     ok, n, msg = verify_log(a.log)
     print(f"{'OK' if ok else 'FAIL'}  {n} records  chain: {msg}")
     if not ok:
         return 1
+    if a.receipt:
+        from .shared.record import verify_receipt
+
+        rok, rmsg = verify_receipt(a.log, json.loads(Path(a.receipt).read_text()))
+        print(f"{'OK' if rok else 'FAIL'}  receipt: {rmsg}")
+        if not rok:
+            return 1
     if a.validate:
         try:
             from map_validate import v02
@@ -156,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     vl.add_argument("log")
     vl.add_argument("--validate", action="store_true", help="also run map-validate's log checks (MAP 0.2)")
     vl.add_argument("--incomplete", action="store_true", help="a run still in progress: skip the missing-outcome check")
+    vl.add_argument("--receipt", help="the run's receipt (JSON, from run.close()): the log must still match it")
     vl.set_defaults(fn=_verify_log)
 
     au = sub.add_parser("audit", help="audit run folders (records, mandates, keys)")

@@ -74,6 +74,7 @@ def run(
     agent_id: str = "assistant",
     run_id: str | None = None,
     min_level: dict[str, int] | None = None,
+    receipt: Any = None,
 ) -> Run:
     """A started ``Run`` for ``request`` under ``mandate``.
 
@@ -88,6 +89,9 @@ def run(
     ``verifier``: a model spec string (``"openai:gpt-4.1"``) or a Verifier; ``None`` for rules only, in which
     case a call no grant covers escalates. ``ask``: the principal; ``escalate``: the calling agent, asked
     first for an escalation (§8.7). ``log``: a path or ``RecordLog``; ``None`` keeps records in memory only.
+
+    ``receipt``: called with the run's receipt when the run is closed (``run.close()``, or leaving a ``with``
+    block): hand it to the principal or a witness, someone other than the log's writer (§7.4).
     """
     m = _mandate(mandate)
     st = _mandate(standing) if standing is not None else (m if m.kind == "standing" else None)
@@ -118,7 +122,7 @@ def run(
         run_id=run_id,
         min_level=min_level,
     )
-    return Run(engine).start(request, m, run_id=run_id)
+    return Run(engine, receipt=receipt).start(request, m, run_id=run_id)
 
 
 __all__ = ["run"]

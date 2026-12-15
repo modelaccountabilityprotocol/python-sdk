@@ -16,7 +16,7 @@ Run it:
     python run.py --ask                   you answer step 5 yourself
 
 Then check the log:
-    mactp verify-log out/map.jsonl --validate
+    mactp verify-log out/map.jsonl --validate --receipt out/receipt.json
 """
 
 from __future__ import annotations
@@ -94,29 +94,40 @@ def main() -> int:
     out.mkdir(exist_ok=True)
     log = out / "map.jsonl"
     log.unlink(missing_ok=True)
+    rcpt_file = out / "receipt.json"
+    rcpt_file.unlink(missing_ok=True)
+
+    def hand_to_principal(rcpt):  # in real use: send it to the account holder, or to a witness they trust
+        rcpt_file.write_text(json.dumps(rcpt, indent=1) + "\n")
 
     # Your key in real use: Signer.from_pem_file("key.pem") or `mactp keygen key.pem`.
     key = Signer.ephemeral(signer="sim:account-holder")
     run = mactp.run(REQUEST, mandate=HERE / "TASK.md", standing=HERE / "MANDATE.md", key=key,
                     verifier=a.model or OfflineTextCheck(), ask=principal(a.ask), log=log,
-                    doer_model="example:scripted-agent")
+                    doer_model="example:scripted-agent", receipt=hand_to_principal)
     print(f"run {run.run_id}\nrequest: {REQUEST}\nmandate {run.mandate.id} signed, mandate_ref {run.mandate.ref[:23]}...\n")
 
-    for tool, args in SCRIPT:
-        call = run.before(tool, args)
-        d = call.decision
-        rules = ", ".join(f"{c['kind']}:{c['result']}" + (f"({c['rule']})" if c.get("rule") else "") for c in d.checks)
-        how = d.decision + (f" -> {d.resolution['decision']} by {d.resolution['resolved_by']}" if d.resolution else "")
-        print(f"  {'RUN ' if call.allowed else 'STOP'}  {tool}({json.dumps(args)})\n"
-              f"        decision {how}; basis {d.basis}; checks {rules}")
-        if call.allowed:
-            run.after(call, TOOLS[tool](**args))
-        else:
-            print(f"        -> to the agent: {call.message}")
+    with run:  # closing the run issues its receipt, also if the loop raises
+        for tool, args in SCRIPT:
+            call = run.before(tool, args)
+            d = call.decision
+            rules = ", ".join(f"{c['kind']}:{c['result']}" + (f"({c['rule']})" if c.get("rule") else "") for c in d.checks)
+            how = d.decision + (f" -> {d.resolution['decision']} by {d.resolution['resolved_by']}" if d.resolution else "")
+            print(f"  {'RUN ' if call.allowed else 'STOP'}  {tool}({json.dumps(args)})\n"
+                  f"        decision {how}; basis {d.basis}; checks {rules}")
+            if call.allowed:
+                run.after(call, TOOLS[tool](**args))
+            else:
+                print(f"        -> to the agent: {call.message}")
 
-    from mactp.shared.record import verify_log
+    from mactp.shared.record import verify_log, verify_receipt
     ok, n, msg = verify_log(log)
     print(f"\n{n} records in {log.relative_to(HERE)}; hash chain: {msg}")
+    head = run.receipt["heads"][0]
+    print(f"receipt in {rcpt_file.relative_to(HERE)}: {head['agent_id']} seq {head['seq']}, digest {head['digest'][:23]}...")
+    rok, rmsg = verify_receipt(log, json.loads(rcpt_file.read_text()))
+    print(f"log against the receipt: {rmsg}")
+    ok = ok and rok
     try:
         from map_validate import v02
         findings = v02.log_findings([json.loads(x) for x in log.read_text().splitlines()])
@@ -125,7 +136,8 @@ def main() -> int:
             print(f"  {f.code} {f.path} {f.message}")
         ok = ok and not findings
     except ImportError:
-        print("map-validate not installed; check the log with: mactp verify-log out/map.jsonl --validate")
+        print("map-validate not installed; check the log with: "
+              "mactp verify-log out/map.jsonl --validate --receipt out/receipt.json")
     return 0 if ok else 1
 
 

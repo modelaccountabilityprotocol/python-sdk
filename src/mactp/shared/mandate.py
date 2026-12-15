@@ -89,6 +89,7 @@ class Grant:
     tool: str
     args: dict[str, ArgConstraint] = field(default_factory=dict)
     max_calls: int | None = None
+    idempotent_retry: bool = False  # §5.6: a retry of an uncertain call with an idempotency_key need not ask
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Grant":
@@ -96,6 +97,7 @@ class Grant:
             tool=d["tool"],
             args={k: ArgConstraint.from_dict(v or {}) for k, v in (d.get("args") or {}).items()},
             max_calls=d.get("max_calls"),
+            idempotent_retry=bool(d.get("idempotent_retry", False)),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -104,6 +106,8 @@ class Grant:
             out["args"] = {k: v.to_dict() for k, v in self.args.items()}
         if self.max_calls is not None:
             out["max_calls"] = self.max_calls
+        if self.idempotent_retry:  # written only when set, so existing mandates keep their ref
+            out["idempotent_retry"] = True
         return out
 
 

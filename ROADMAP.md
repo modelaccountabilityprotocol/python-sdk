@@ -45,6 +45,18 @@ Scenario names (L1–L7) are from the demo ladder; each becomes a self-checking 
 
 Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI, PyPI.
 
+## 0.2.0a2: fixes to the alpha and the run's receipt (Dec 15)
+
+0.2.0a1 shipped Dec 13 with the scope on the site's status page; everything else stays in 0.2.0. A clean-room run of every scenario (actai-side `repro-0.2`) found that some of what the alpha says it does is wrong; those are fixed here. The receipt is the one addition: without it the docs' claim that a log is tamper-evident does not hold at the end of the log or against its writer. 0.2.0a2 replaces 0.2.0a1 for the public release with the site and the paper.
+
+- [x] Resume rebuilds the run state from the log: call budgets (succeeded and uncertain calls), tool outputs written inline, refused actions (`G5`) and the Verifier's history. In 0.2.0a1 a new process started with empty counters, so after a crash and `recover()` a task allowed one email sent a second
+- [x] A retry of an `uncertain` call gets a `rule` check of `ask` (rule code `retry`) unless the grant sets `idempotent_retry` and the call has an `idempotency_key` (spec §5.6); it is checked against the budget as it stood before the uncertain attempt; `retry_of` must name an uncertain or failed call
+- [x] The receipt (spec §7.4): `run.close()` returns the head digest of each agent's chain; `with run:` closes on the way out, also on an exception; `receipt=` on `mactp.run` hands it on, best effort (a failure warns; the receipt is still returned and can be recomputed); `mactp verify-log --receipt`; a closed run refuses further calls
+- [x] `mactp audit` fails on a folder that does not exist or holds no records (0.2.0a1: `ok: true`, exit 0). Reading `mactp.run` output and saving the signed mandate and public key beside the log wait for 0.2.0
+- [x] Docs: README "What the log proves"; example closes its run and checks its receipt; step 5 described as escalated and declined by the principal; install lines name `v0.2.0a2`
+- [x] Regression tests: `tests/test_run_a2.py` (16; the resume, retry and audit tests fail on 0.2.0a1)
+- [ ] Release: tag `v0.2.0a2` after review; the install line works once the repo is public (until then, clone over SSH)
+
 ## 0.2.0: Level 1 core (week 2)
 
 **Library**
@@ -60,6 +72,15 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [ ] Inline output cap, part of the redaction policy: outcome content above a size limit is left out and listed in `omitted`; its digest is kept
 - [ ] `limits` with distinct-value counts (`unit: "distinct"`, e.g. one `repo` per run), with the mandate-field work
 - [ ] `mactp mandate draft`: MCP annotations (`readOnlyHint` → `read_only`, `destructiveHint` → `irreversible`) as starting suggestions for tiers, never authority
+
+**Decided Dec 15 (in 0.2.0; spec side in map-spec's ROADMAP, "Decided Dec 15")**
+- [ ] `mactp audit` reads `mactp.run` output; `mactp.run` saves the signed mandate(s) and the public key (`keys.json`) beside the log, so a 0.2 run's `mandate_ref` can be checked
+- [ ] Closing record, written by `run.close()` (`completed`) or on an exception in `with run:` (`aborted`, with the error); the receipt (0.2.0a2) then also names it
+- [ ] `recover()` also writes the closing record (`recovered`, `closed_by: recovery`) after marking open calls `uncertain`
+- [ ] Checkpoint sink (`checkpoint=` on `mactp.run`: a callable or a URL): the head digest after every allowed consequential or irreversible call, with every ask (`AskRequest` carries it) and at the close. Best effort by default, with a retry queue; when the standing mandate says `record.checkpoint: required`, consequential and irreversible calls are blocked (`unavailable`) while delivery fails
+- [ ] Fail closed with a record (completes the Dec 13 item): decider, Verifier or signer unreachable → a block record with rule code `unavailable` and the error, then `Blocked` is raised (today the provider's exception escapes and nothing is recorded)
+- [ ] `verify-log` reports `complete`, `open` (anchored range, given a checkpoint or receipt file) or `broken`
+- [ ] Optional record signing in-process (`attestation.signature`, level 1). Decider-signed decisions come with `Verifier.remote` (MP-0003), after 0.2.0
 
 - [ ] Deployment shapes (from the Runlayer comparison, Dec 13; actai `research/memos/agent-security-vendor-landscape.md`): one `Run` API in four places, `enforcement_point` records which: in-process (done); framework adapters (Claude Agent SDK hooks, OpenAI Agents, ADK, LangGraph); a local MCP proxy (`mactp proxy -- <server command>`, MCP annotations as default tiers, asks by elicitation); a remote decider (`Verifier.remote`, fail closed by default, an open mode recorded when used). A hook defers to a gateway that already decided (one decision per call). Checkers never rewrite arguments
 - [ ] Block mandate features not yet supported (child mandates, amendments, coding constraints), recorded as unsupported

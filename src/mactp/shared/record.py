@@ -450,5 +450,65 @@ def _verify_log_0_2(lines: list[str]) -> tuple[bool, int, str]:
     return True, n, "ok"
 
 
-__all__ = ["DRAFT_VERSION", "MAP_VERSION", "SERIALIZERS", "RecordLog", "build_record", "chain_confidence", "h02",
-           "model_block", "outcome_record", "record_digest", "serialize", "utc_now", "verify_log"]
+# ---------- receipts (SPEC-0.2-draft §7.4; mactp 0.2.0a2, Dec 15, 2026) ----------
+#
+# A receipt is the head of each agent's chain when the run is closed: run id, and per agent the seq and digest
+# of its last record. Every record's digest is in the next record's ``prev``, so the head digest commits to the
+# whole chain. Whoever holds the receipt can tell whether any record was changed, removed or added afterwards;
+# that protects against the writer only when someone other than the writer keeps it.
+
+RECEIPT_VERSION = "0.2"
+
+
+def receipt(path: str | Path, *, issued_at: str | None = None) -> dict[str, Any]:
+    """The receipt for the 0.2 log at ``path``: ``{map_receipt, run_id, heads: [{agent_id, seq, digest}], issued_at}``."""
+    lines = Path(path).read_text().splitlines() if Path(path).exists() else []
+    if not lines:
+        raise ValueError(f"{path}: no records, so nothing to commit to")
+    heads: dict[str, tuple[int, str]] = {}
+    run_id = None
+    for line in lines:
+        r = json.loads(line)
+        if r.get("map_version") != "0.2":
+            raise ValueError("receipts are defined for MAP 0.2 logs")
+        run_id = r["step"]["run_id"]
+        heads[r["step"]["agent"]["agent_id"]] = (r["step"]["seq"], record_digest(r))
+    return {"map_receipt": RECEIPT_VERSION, "run_id": run_id,
+            "heads": [{"agent_id": a, "seq": s, "digest": d} for a, (s, d) in sorted(heads.items())],
+            "issued_at": issued_at or utc_now()}
+
+
+def verify_receipt(path: str | Path, rcpt: dict[str, Any]) -> tuple[bool, str]:
+    """Check the log at ``path`` against a receipt: same run, and for every agent the record at the receipt's
+    ``seq`` has the receipt's digest and is that agent's last record. Check the chain itself with ``verify_log``."""
+    lines = Path(path).read_text().splitlines() if Path(path).exists() else []
+    recs = [json.loads(x) for x in lines]
+    if not recs:
+        return False, "the log has no records"
+    if recs[0].get("map_version") != "0.2":
+        return False, "receipts are defined for MAP 0.2 logs"
+    run_ids = {r["step"]["run_id"] for r in recs}
+    if run_ids != {rcpt.get("run_id")}:
+        return False, f"run {sorted(run_ids)} in the log, {rcpt.get('run_id')!r} on the receipt"
+    last: dict[str, dict[str, Any]] = {}
+    for r in recs:
+        last[r["step"]["agent"]["agent_id"]] = r
+    want = {h["agent_id"]: h for h in rcpt.get("heads") or []}
+    for agent in sorted(set(last) | set(want)):
+        if agent not in want:
+            return False, f"agent {agent!r} has records but is not on the receipt"
+        if agent not in last:
+            return False, f"agent {agent!r} is on the receipt but has no records in the log"
+        h, r = want[agent], last[agent]
+        if r["step"]["seq"] != h["seq"]:
+            more = r["step"]["seq"] - h["seq"]
+            return False, (f"{agent}: the log ends at seq {r['step']['seq']}, the receipt at {h['seq']} "
+                           f"({'records added after the receipt' if more > 0 else 'records missing from the end'})")
+        if record_digest(r) != h["digest"]:
+            return False, f"{agent}: the last record's digest does not match the receipt (a record was changed)"
+    return True, "matches the receipt"
+
+
+__all__ = ["DRAFT_VERSION", "MAP_VERSION", "RECEIPT_VERSION", "SERIALIZERS", "RecordLog", "build_record", "chain_confidence",
+           "h02", "model_block", "outcome_record", "receipt", "record_digest", "serialize", "utc_now", "verify_log",
+           "verify_receipt"]

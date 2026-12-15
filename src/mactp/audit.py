@@ -44,12 +44,21 @@ def audit_run(folder: str | Path) -> dict[str, Any]:
         report["problem_count"] = report.get("problem_count", 0) + 1
 
     rec_path = folder / "map_records.jsonl"
-    if rec_path.exists():
+    if not folder.is_dir():
+        problem(f"{folder}: no such folder")
+        report["records"] = {"count": 0, "chain_ok": None, "message": "no such folder"}
+    elif rec_path.exists():
         ok, n, msg = verify_log(rec_path)
         report["records"] = {"count": n, "chain_ok": ok, "message": msg}
         if not ok:
             problem(f"record chain: {msg}")
+        elif n == 0:
+            problem("map_records.jsonl holds no records")
     else:
+        # Nothing to audit is a failure, not a pass (0.2.0a2). A log written by mactp.run is checked with
+        # `mactp verify-log LOG --validate --receipt RECEIPT`; audit reads run folders in the experiments' layout.
+        hint = " (a mactp.run log: use `mactp verify-log`)" if any(folder.glob("*.jsonl")) else ""
+        problem(f"no map_records.jsonl in {folder}{hint}")
         report["records"] = {"count": 0, "chain_ok": None, "message": "no map_records.jsonl"}
 
     keys_path = folder / "keys.json"

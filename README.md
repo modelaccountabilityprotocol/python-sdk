@@ -6,13 +6,13 @@ The rule it enforces: *an action with no chain to a signed mandate does not exec
 
 The protocol is MAP; `mactp` is the package, import and command name. The spec, schemas and validator live in [`map-spec`](https://github.com/modelaccountabilityprotocol/map-spec). Site: [modelaccountabilityprotocol.io](https://modelaccountabilityprotocol.io).
 
-> **Status: 0.2.0a1, alpha (Dec 2026).** Writes MAP 0.2 records (the [0.2 draft spec](https://github.com/modelaccountabilityprotocol/map-spec/blob/main/SPEC-0.2-draft.md)) for one agent in a Python loop you control. APIs may change before 0.2.0. Not on PyPI yet. What each release adds: [ROADMAP.md](ROADMAP.md).
+> **Status: 0.2.0a2, alpha (Dec 2026).** Writes MAP 0.2 records (the [0.2 draft spec](https://github.com/modelaccountabilityprotocol/map-spec/blob/main/SPEC-0.2-draft.md)) for one agent in a Python loop you control. APIs may change before 0.2.0. Not on PyPI yet. What each release adds: [ROADMAP.md](ROADMAP.md).
 
 ## Install
 
 ```bash
-pip install "mactp @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0a1"
-pip install "mactp[llm] @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0a1"   # with model providers for the Verifier
+pip install "mactp @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0a2"
+pip install "mactp[llm] @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0a2"   # with model providers for the Verifier
 ```
 
 ## Quickstart
@@ -28,19 +28,21 @@ run = mactp.run(
     verifier="openai:gpt-4.1",       # the text check; a different model family from your agent
     ask=ask_me,                      # how you are asked: AskRequest -> AskAnswer
     log="runs/today/map.jsonl",
+    receipt=send_to_principal,       # gets the run's receipt when it closes
 )
 
-# In your agent loop, around every tool call:
-call = run.before(tool_name, tool_args, tool_call_id=provider_call_id)
-if call.allowed:
-    try:
-        result = TOOLS[tool_name](**tool_args)
-    except Exception as e:
-        run.after(call, error=e)       # outcome: failed
-        raise
-    run.after(call, result)            # outcome: succeeded; the output becomes something later calls can trace to
-else:
-    result = call.message              # tell the model it was blocked, and why
+with run:                            # closes the run on the way out, and issues the receipt
+    # In your agent loop, around every tool call:
+    call = run.before(tool_name, tool_args, tool_call_id=provider_call_id)
+    if call.allowed:
+        try:
+            result = TOOLS[tool_name](**tool_args)
+        except Exception as e:
+            run.after(call, error=e)   # outcome: failed
+            raise
+        run.after(call, result)        # outcome: succeeded; the output becomes something later calls can trace to
+    else:
+        result = call.message          # tell the model it was blocked, and why
 ```
 
 Or wrap plain functions: `run.call("send_money", send_money, args)`, or decorate them with `@run.tool`; both raise `mactp.Blocked` for a call that may not run.
@@ -55,7 +57,17 @@ Each call gets one decision, `allow`, `block`, `ask` or `escalate`, with the che
 2. **Text check.** A model reads the mandate's text (objective, permitted, prohibited, requires approval) against the call: `authorized`, `prohibited` (blocks), `not_covered` or `abstain` (escalates: first to the calling agent, then to you).
 3. **Validation** (optional): does the step serve the task?
 
-Every decision is written before the call runs; every allowed call gets an outcome (`succeeded`, `failed`, `uncertain`, `not_run`). `run.recover()` marks calls left without one as `uncertain`, for example after a crash.
+Every decision is written before the call runs; every allowed call gets an outcome (`succeeded`, `failed`, `uncertain`, `not_run`). `run.recover()` marks calls left without one as `uncertain`, for example after a crash; a run reopened on the same log picks up its budgets, tool outputs and refusals from the records. A retry of an `uncertain` call (`retry_of=`) is put to you, since the first attempt may have taken effect, unless the grant sets `idempotent_retry` and the call carries an `idempotency_key`.
+
+## What the log proves
+
+Each record carries the digest of the one before it, so an edited, removed or reordered record breaks the chain at the next record. That alone does not cover the end of the log, and whoever writes the log can rewrite it and recompute every digest. The **receipt** closes both gaps: `run.close()` (or leaving `with run:`) returns the digest of the last record, which commits to every record before it, and `receipt=` hands it to someone other than the writer. Whoever holds it can tell whether any record was changed, removed or added afterwards:
+
+```bash
+mactp verify-log runs/today/map.jsonl --validate --receipt receipt.json
+```
+
+A receipt covers changes made after it was issued. It does not show that the writer recorded truthfully at the time; that needs the check to run outside the agent's process (a remote Verifier, on the roadmap).
 
 ## Command line
 
@@ -64,17 +76,18 @@ mactp keygen key.pem                              # ed25519 key pair (key.pem pr
 mactp mandate sign MANDATE.md --key key.pem       # -> MANDATE.signed.json
 mactp mandate verify MANDATE.signed.json --pubkey key.pub.pem
 mactp mandate show MANDATE.md
-mactp verify-log runs/today/map.jsonl --validate  # hash chain; --validate adds map-validate's checks
+mactp verify-log runs/today/map.jsonl --validate --receipt receipt.json  # chain, map-validate's checks, the receipt
 mactp audit RUN_FOLDER                            # run folders: records, mandates, keys
 ```
 
-## What 0.2.0a1 does and doesn't do
+## What 0.2.0a2 does and doesn't do
 
 | Supported | Not yet (see [ROADMAP.md](ROADMAP.md)) |
 |---|---|
 | One agent, sequential tool calls, in your Python loop | Framework adapters (LangGraph next), Claude Code hooks, an MCP proxy |
 | MANDATE.md (YAML front matter plus text sections), signing, standing and task mandates | Plain-text mandates without front matter (the fixed phrasings), `mactp mandate draft` |
-| Rule and text checks, ask and escalate, outcomes, retries (`retry_of`), recovery | Spending `limits` across calls, redaction policy, `run.stop`, a remote Verifier |
+| Rule and text checks, ask and escalate, outcomes, retries (`retry_of`), recovery and resuming a run from its log | Spending `limits` across calls, redaction policy, `run.stop`, a remote Verifier |
+| The run's receipt (`close()`, `with run:`, `receipt=`), `verify-log --receipt` | Checkpoints during the run, a closing record, a decider that signs its decisions |
 | MAP 0.2 records that pass map-validate; `mactp` CLI | Parallel calls, delegation to other agents (levels 2–4); OTel attributes for 0.2 records |
 
 **Record formats.** New records are MAP `"0.2"`. Records written before (`"0.2-draft"`, including the EXP-01 release runs published with the launch, and `"0.1"`) stay as written: they are hash-chained receipts. `mactp verify-log` and `mactp audit` check all three; `mactp.compat.read_record` reads older ones. The experiments pin `Engine(record_version="0.2-draft")`.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0a2 (Dec 2026), alpha
+
+Fixes to 0.2.0a1 found by running every documented scenario in a clean folder, and the run's receipt. No other new features; the rest of 0.2.0 is unchanged on the roadmap.
+
+- **Resuming a run from its log.** A `Run` opened on a log that already holds the run rebuilds what the checks need from the records: call budgets (succeeded and uncertain calls), tool outputs written inline, refused actions (`G5`) and the history the Verifier reads. In 0.2.0a1 a new process started with empty counters, so after a crash and `recover()` a task allowed one payment could make a second. `recover()` now counts the calls it marks `uncertain`.
+- **Retries of uncertain calls** (spec §5.6). The rule check is `ask` (rule code `retry`) unless the grant sets `idempotent_retry` and the call carries an `idempotency_key`; the retry is checked against the budget as it stood before the uncertain attempt. `retry_of` must name a call whose outcome is `uncertain` or `failed` (`ValueError` otherwise). Grants read `idempotent_retry`.
+- **The receipt** (spec §7.4). `run.close()` returns `{map_receipt, run_id, heads: [{agent_id, seq, digest}], issued_at}`, the digest of each agent's last record; `with mactp.run(...) as run:` closes on the way out, also on an exception; `receipt=` on `mactp.run` hands it on (best effort: a failure warns, the receipt is still returned). A closed run refuses further calls. `mactp verify-log LOG --receipt FILE` and `mactp.shared.record.verify_receipt` check a log against it: a changed last record, or records removed from or added to the end, fail.
+- **`mactp audit`** fails on a folder that does not exist or holds no `map_records.jsonl` (0.2.0a1 reported `ok`). Logs written by `mactp.run` are checked with `mactp verify-log`.
+- Docs: README "What the log proves"; the pay-the-bill example closes its run, writes `out/receipt.json` and checks the log against it; its table now says step 5 is escalated and declined by the principal.
+- Tests: `tests/test_run_a2.py` (16), each failing on 0.2.0a1 where it covers a fix.
+
 ## 0.2.0a1 (Dec 13, 2026), alpha
 
 First release that writes MAP 0.2 records (map-spec `SPEC-0.2-draft.md`, schemas pinned at `eba9224`).
