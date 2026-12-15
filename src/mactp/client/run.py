@@ -162,7 +162,7 @@ class Run:
                     ctx.observations.append(Observation(tool, _text(content), args))
         resume = getattr(self.decider, "resume", None)
         if callable(resume):
-            resume(recs)
+            resume(recs, mandate=self.mandate)
 
     def _ctx(self) -> RunContext:
         if self.ctx is None:

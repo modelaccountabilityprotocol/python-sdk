@@ -54,8 +54,8 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [x] The receipt (spec §7.4): `run.close()` returns the head digest of each agent's chain; `with run:` closes on the way out, also on an exception; `receipt=` on `mactp.run` hands it on, best effort (a failure warns; the receipt is still returned and can be recomputed); `mactp verify-log --receipt`; a closed run refuses further calls
 - [x] `mactp audit` fails on a folder that does not exist or holds no records (0.2.0a1: `ok: true`, exit 0). Reading `mactp.run` output and saving the signed mandate and public key beside the log wait for 0.2.0
 - [x] Docs: README "What the log proves"; example closes its run and checks its receipt; step 5 described as escalated and declined by the principal; install lines name `v0.2.0a2`
-- [x] Regression tests: `tests/test_run_a2.py` (16; the resume, retry and audit tests fail on 0.2.0a1)
-- [ ] Release: tag `v0.2.0a2` after review; the install line works once the repo is public (until then, clone over SSH)
+- [x] Regression tests: `tests/test_run_a2.py` (17; the resume, retry and audit tests fail on 0.2.0a1)
+- [x] Release: `v0.2.0a2` tagged on `main` (Dec 15); the install line works once the repo is public (until then, clone over SSH)
 
 ## 0.2.0: Level 1 core (week 2)
 

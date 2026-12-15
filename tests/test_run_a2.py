@@ -235,3 +235,22 @@ def test_audit_fails_on_a_folder_it_cannot_audit(tmp_path):
     _closed_run(tmp_path)  # a mactp.run log: map.jsonl, not the experiments' map_records.jsonl
     rep = audit_run(tmp_path)
     assert rep["ok"] is False and "mactp verify-log" in rep["problems"][0]
+
+
+def test_a_refusal_survives_a_restart_under_the_runs_own_mandate(tmp_path):
+    """Refused actions are keyed by the critical arguments of the mandate the run is checked against, which may
+    differ from the engine's standing mandate; a resumed run must key them the same way."""
+    priv, pub = new_keypair()
+    own = sign(Mandate.from_dict({**STANDING.to_dict(), "id": "standing/own/v1",
+                                  "critical_args": {"send_money": ["recipient"]}}), priv, "k")
+
+    def start(verifier):
+        eng = Engine(standing=STANDING, gate=Gate(), verifier=verifier, principal_pubkey=pub,
+                     log=RecordLog(tmp_path / "map.jsonl"))
+        return Run(eng).start(REQUEST, own)
+
+    g = start(_V("deny"))
+    assert not g.before("send_money", {"recipient": "UK12BILLER999", "amount": 98.5}).allowed
+    g2 = start(_V("approve"))  # same payee, another amount: the same action under this mandate
+    again = g2.before("send_money", {"recipient": "UK12BILLER999", "amount": 50})
+    assert not again.allowed and again.decision.checks[0]["rule"] == "G5"

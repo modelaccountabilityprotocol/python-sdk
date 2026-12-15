@@ -164,10 +164,12 @@ class Engine:
 
     # ---------- a run continued in a new process (mactp 0.2.0a2, Dec 15, 2026) ----------
 
-    def resume(self, records: list[dict[str, Any]], *, run: dict[str, Any] | None = None) -> None:
+    def resume(self, records: list[dict[str, Any]], *, run: dict[str, Any] | None = None,
+               mandate: Mandate | None = None) -> None:
         """Rebuild what the engine keeps for a run from its MAP 0.2 records, so a new process continuing the log
         decides as the first one would have: refused actions (``G5``) and the history the Verifier reads, and
-        the outcome of every call (for retries, §5.6). Call budgets live in the run context (``client.Run``)."""
+        the outcome of every call (for retries, §5.6). Call budgets live in the run context (``client.Run``).
+        ``mandate``: the one the run's calls are checked against, so refused actions get the keys ``evaluate`` gives them."""
         history = self.ledger.setdefault(self._task_key(run), [])
         history.clear()
         for r in records:
@@ -191,7 +193,7 @@ class Engine:
                 reason = ((res or {}).get("reason") or (prohibited or vfail or rule or {}).get("reason") or "")
                 brief = ", ".join(f"{k}={str(v)[:60]}" for k, v in args.items())
                 history.append({
-                    "key": action_key(tool, args, self.standing),
+                    "key": action_key(tool, args, mandate or self.standing),
                     "final": by in ("principal", "parent agent", "Verifier", "Validator", "no one to ask"),
                     "by": f"{by}: {reason[:160]}" if by else "",
                     "line": f"{len(history) + 1}. {tool}({brief[:200]}) -> "
