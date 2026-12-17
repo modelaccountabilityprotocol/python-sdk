@@ -12,7 +12,7 @@ from mactp.integrations.content_telemetry.view import (CITATION_TYPE, ViewOption
 from mactp.integrations.content_telemetry.cli import load_events, main as spur_main
 
 ROOT = Path(__file__).resolve().parents[1]
-FIX = ROOT / "tests" / "fixtures" / "content_telemetry"  # copied from map-spec fixtures/0.1 (Dec 8, 2026)
+FIX = ROOT / "tests" / "fixtures" / "content_telemetry"  # copied from map fixtures/0.1 (Dec 8, 2026)
 EVENTS = load_events(str(FIX / "session.jsonl"))
 RECORD = json.loads((FIX / "sentence-level.json").read_text("utf-8"))
 
@@ -246,7 +246,7 @@ def test_cli_rejects_invalid_input(tmp_path):
 
 # --- MAP 0.2 records --------------------------------------------------------------------
 
-V02 = FIX / "v02"  # copied from map-spec fixtures/draft/logs/valid (Dec 8, 2026)
+V02 = FIX / "v02"  # copied from map fixtures/draft/logs/valid (Dec 8, 2026)
 
 
 def _log(name):

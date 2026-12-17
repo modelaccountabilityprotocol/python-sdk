@@ -1,7 +1,7 @@
-"""Validate MAP 0.2 records and mandates against the schemas pinned from map-spec (schema/PINNED.json).
+"""Validate MAP 0.2 records and mandates against the schemas pinned from map (schema/PINNED.json).
 
 Needs ``jsonschema`` (extra ``mactp[schema]``). The SDK checks what it writes with these; the
-conformance tests run map-spec's own fixtures against them.
+conformance tests run the map repo's own fixtures against them.
 """
 from __future__ import annotations
 

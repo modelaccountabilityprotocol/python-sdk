@@ -1,6 +1,6 @@
 """Content Telemetry 1.0 (SPUR) export: project MAP events and records onto CT 1.0.
 
-Moved from ``map_validate.spur`` (map-spec) on Dec 8, 2026: Content Telemetry is a binding, not part of
+Moved from ``map_validate.spur`` (map) on Dec 8, 2026: Content Telemetry is a binding, not part of
 core MAP, and the export is integration code. It reads MAP **0.1** content records (claims, stance,
 contribution) and 0.1 events; in 0.2 that data lives in the attribution extension, and a 0.2 version
 of this export (from citations and ``evidence_weights``) is still to come.

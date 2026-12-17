@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-SPEC_SRC = Path(__file__).resolve().parents[2] / "map-spec" / "src"
+SPEC_SRC = next((p for d in ("map", "map-spec") if (p := Path(__file__).resolve().parents[2] / d / "src").is_dir()),
+                Path(__file__).resolve().parents[2] / "map" / "src")
 
 
 def _run(folder: Path, *args: str) -> subprocess.CompletedProcess:

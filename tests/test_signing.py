@@ -34,7 +34,7 @@ def test_jcs_numbers_follow_ecmascript(value, text):
 
 
 def test_jcs_objects_and_strings():
-    # map-spec's own vector (tests/test_fixtures.py::test_jcs_basics)
+    # the map repo's own vector (tests/test_fixtures.py::test_jcs_basics)
     assert jcs({"b": 1.0, "a": [True, None, 0.5, 1e-7]}) == '{"a":[true,null,0.5,1e-7],"b":1}'
     assert jcs({"€": "é\n\u0001", "a": "\"\\"}) == '{"a":"\\"\\\\","€":"é\\n\\u0001"}'
     assert jcs({"é": 1, "\U0001f600": 2, "z": 3}) == '{"z":3,"é":1,"\U0001f600":2}'  # UTF-16 order

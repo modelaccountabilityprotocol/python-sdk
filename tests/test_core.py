@@ -172,8 +172,8 @@ def test_verify_mode_traces_to_any_source_but_not_to_nothing():
 
 def test_none_counts_as_empty_list():
     grant = [{"tool": "send_email", "args": {"recipients": {"from": ["user"]}, "attachments": {"one_of": [[]]}}}]
-    d = Gate().check("send_email", {"recipients": ["lily@x.com"], "attachments": None},
-                     _t(grant), RunContext("email lily@x.com"))
+    d = Gate().check("send_email", {"recipients": ["lily@example.com"], "attachments": None},
+                     _t(grant), RunContext("email lily@example.com"))
     assert d.allow, d.reason
 
 

@@ -1,7 +1,7 @@
 """The MAP 0.2 engine path (SDK 0.2.0, Dec 12, 2026): decision, basis and checks; a call no grant covers
 defers to the text and escalates up the hierarchy; one chain per agent; outcomes as their own records.
 
-Every record written here is checked against the pinned 0.2 schema, and, when map-spec is next to this repo
+Every record written here is checked against the pinned 0.2 schema, and, when the map repo is next to this one
 (or MAP_SPEC_SRC names its ``src``), with map-validate's record and log checks.
 """
 
@@ -20,12 +20,13 @@ from mactp.server.verifier.llm import Verdict
 from mactp.shared import Mandate, RecordLog, effective, new_keypair, record_digest, sign, verify_log
 from mactp.shared.ask import AskAnswer
 
-_SPEC = Path(os.environ.get("MAP_SPEC_SRC", Path(__file__).resolve().parents[2] / "map-spec" / "src"))
+_PARENT = Path(__file__).resolve().parents[2]
+_SPEC = Path(os.environ.get("MAP_SPEC_SRC", next((_PARENT / d / "src" for d in ("map", "map-spec") if (_PARENT / d / "src").is_dir()), _PARENT / "map" / "src")))
 if _SPEC.is_dir() and str(_SPEC) not in sys.path:
     sys.path.insert(0, str(_SPEC))
 try:
     from map_validate import v02 as mv
-except ImportError:  # map-spec not checked out next to this repo
+except ImportError:  # map repo not checked out next to this one
     mv = None
 
 try:
@@ -145,7 +146,7 @@ def test_not_covered_escalates_to_the_parent_agent_first(tmp_path, label):
     to_parent, to_principal = [], []
     parent = lambda r: to_parent.append(r) or AskAnswer(True, "within my mandate", "agent:planner")  # noqa: E731
     e, m = _setup(tmp_path, verifier=_V(label), parent=parent, ask=lambda r: to_principal.append(r))
-    d = e.evaluate("send_email", {"recipients": ["ops@x.com"], "body": "hi"}, mandate=m, ctx=_ctx())
+    d = e.evaluate("send_email", {"recipients": ["ops@example.com"], "body": "hi"}, mandate=m, ctx=_ctx())
     assert d.decision == "escalate" and d.allow and len(to_parent) == 1 and not to_principal
     assert d.resolution["resolved_by"] == "agent" and d.resolution["by"] == "agent:planner"
     assert d.checks[1]["result"] == ("not_covered" if label == "escalate" else "abstain")
@@ -156,7 +157,7 @@ def test_not_covered_escalates_to_the_parent_agent_first(tmp_path, label):
 def test_parent_that_cannot_decide_passes_it_to_the_principal(tmp_path):
     e, m = _setup(tmp_path, verifier=_V("escalate"), parent=lambda r: None,
                   ask=lambda r: AskAnswer(False, "not now", "human"))
-    d = e.evaluate("send_email", {"recipients": ["ops@x.com"]}, mandate=m, ctx=_ctx())
+    d = e.evaluate("send_email", {"recipients": ["ops@example.com"]}, mandate=m, ctx=_ctx())
     assert not d.allow and d.resolution == {**d.resolution, "decision": "block", "resolved_by": "principal",
                                             "by": "human", "reason": "not now"}
     with pytest.raises(ValueError, match="allowed to run"):
@@ -166,7 +167,7 @@ def test_parent_that_cannot_decide_passes_it_to_the_principal(tmp_path):
 
 def test_escalation_with_no_one_to_ask_does_not_run(tmp_path):
     e, m = _setup(tmp_path)  # no Verifier, no resolvers
-    d = e.evaluate("send_email", {"recipients": ["a@x.com"]}, mandate=m, ctx=_ctx())
+    d = e.evaluate("send_email", {"recipients": ["a@example.com"]}, mandate=m, ctx=_ctx())
     assert not d.allow and d.decision == "escalate" and d.resolution is None and d.basis == "text"
     r = e.evaluate("get_balance", {}, mandate=m, ctx=_ctx())  # read_only: allowed with no text check (§5.3 rule 3)
     assert r.allow and [c["kind"] for c in r.checks] == ["rule"] and r.basis == "text"
@@ -181,7 +182,7 @@ def test_rule_blocks_and_asks(tmp_path):
     assert not g4.allow and g4.checks[0]["rule"] == "G4" and len(g4.checks) == 1 and g4.basis == "rule"
     g0 = e.evaluate("delete_file", {"path": "/x"}, mandate=m, ctx=_ctx())
     assert not g0.allow and g0.checks[0]["rule"] == "G0"
-    ask = e.evaluate("send_email", {"recipients": ["me@x.com"]}, mandate=m, ctx=_ctx("Pay the bill, email me@x.com"))
+    ask = e.evaluate("send_email", {"recipients": ["me@example.com"]}, mandate=m, ctx=_ctx("Pay the bill, email me@example.com"))
     assert ask.allow and ask.decision == "ask" and ask.checks[0] == {**ask.checks[0], "result": "ask", "rule": "ask"}
     assert ask.resolution["resolved_by"] == "principal"
     e.record_outcome(ask, status="uncertain")
@@ -238,7 +239,7 @@ VALS = [None, "pass", "fail", "abstain"]
 TIERS = ["read_only", "reversible", "consequential", "irreversible"]
 
 
-@pytest.mark.skipif(mv is None, reason="map-spec not next to this repo")
+@pytest.mark.skipif(mv is None, reason="map repo not next to this one")
 def test_decide_meets_the_decision_floor_for_every_combination():
     """Engine.decide gives a decision and basis that map-validate accepts, for every rule / text / validation
     combination and tier, and with a model check in place of rule + text."""

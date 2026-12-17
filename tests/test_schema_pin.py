@@ -1,5 +1,5 @@
-"""The MAP schemas and fixtures pinned from map-spec (schema/PINNED.json): unchanged, and the SDK's
-validator agrees with map-spec's fixtures on what the schema accepts."""
+"""The MAP schemas and fixtures pinned from map (schema/PINNED.json): unchanged, and the SDK's
+validator agrees with the map repo's fixtures on what the schema accepts."""
 import hashlib
 import json
 import sys

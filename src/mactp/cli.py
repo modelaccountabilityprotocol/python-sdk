@@ -119,7 +119,7 @@ def _verify_log(a: argparse.Namespace) -> int:
         try:
             from map_validate import v02
         except ImportError:
-            print("--validate needs map-validate (pip install map-validate, or from a map-spec checkout)", file=sys.stderr)
+            print("--validate needs map-validate (pip install map-validate, or from a map checkout)", file=sys.stderr)
             return 2
         recs = [json.loads(x) for x in Path(a.log).read_text().splitlines()]
         if recs and recs[0].get("map_version") != "0.2":

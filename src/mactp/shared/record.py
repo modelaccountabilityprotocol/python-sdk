@@ -127,7 +127,7 @@ def _serialize_0_2_draft(ev: ActionEvidence) -> dict[str, Any]:
     return rec
 
 
-# ---------- MAP 0.2 (SPEC-0.2-draft.md, map-spec eba9224) ----------
+# ---------- MAP 0.2 (SPEC-0.2-draft.md, map a85d2ca) ----------
 
 def h02(value: Any) -> str:
     """Hash as MAP 0.2 writes it: SHA-256 of a string's UTF-8 bytes, of the JCS form for anything else."""

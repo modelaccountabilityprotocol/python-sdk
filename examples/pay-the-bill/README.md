@@ -29,7 +29,7 @@ python run.py --ask                    # answer the approval prompt yourself
 mactp verify-log out/map.jsonl --validate --receipt out/receipt.json
 ```
 
-`--validate` needs `map-validate` (from [map-spec](https://github.com/modelaccountabilityprotocol/map-spec)).
+`--validate` needs `map-validate` (from [map](https://github.com/modelaccountabilityprotocol/map)).
 
 ## The receipt
 

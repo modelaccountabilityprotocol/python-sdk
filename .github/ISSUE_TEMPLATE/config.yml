@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/modelaccountabilityprotocol/python-sdk/security/advisories/new
+    about: Report privately. Do not open a public issue.
+  - name: Protocol change or question
+    url: https://github.com/modelaccountabilityprotocol/map/issues
+    about: What a record, mandate or check means is decided in the map repo.

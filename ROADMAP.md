@@ -2,7 +2,7 @@
 
 *Working draft, December 7, 2026; 0.2.0 scope extended December 11.*
 
-`mactp` is the Python SDK for MAP. This file says what each release contains, which scenarios it supports and what you can do with it. Releases are weekly and follow the MAP 0.2 conformance levels; the protocol side (spec, schemas, validator) is planned in [map-spec's ROADMAP](https://github.com/modelaccountabilityprotocol/map-spec/blob/main/ROADMAP.md). Organized the way MCP's Python SDK keys its roadmap to spec revisions.
+`mactp` is the Python SDK for MAP. This file says what each release contains, which scenarios it supports and what you can do with it. Releases are weekly and follow the MAP 0.2 conformance levels; the protocol side (spec, schemas, validator) is planned in [the map repo's ROADMAP](https://github.com/modelaccountabilityprotocol/map/blob/main/ROADMAP.md). Organized the way MCP's Python SDK keys its roadmap to spec revisions.
 
 **Conformance levels** (defined in MAP 0.2): 1 one agent, sequential tool calls; 2 parallel tool calls within one agent; 3 delegation (call and return); 4 parallel branches and joins. A release blocks any action under a mandate feature it does not support yet, and records why.
 
@@ -25,7 +25,7 @@ Scenario names (L1–L7) are from the demo ladder; each becomes a self-checking 
 - **Package:** `src/mactp/` with `shared` (protocol: mandates, signing, records), `server` (gate, Verifier, engine), `client` (`Run`, the client's handle on one accountable run, from 0.2.0; Accountable role: compiler, contract), `principal` (who answers asks), `cli` (from 0.2.0).
 - **Framework adapters:** `src/mactp/integrations/<host>/`, each behind an optional extra (`pip install 'mactp[langgraph]'`), import-guarded so the core needs no framework. Today: `integrations/agentdojo` (extra `agentdojo`). MCP's SDK has no framework adapters (frameworks ship their own MCP adapters); MAP keeps them in the SDK while the protocol is new (decided Nov 18), and any of them can move out later.
 - **Examples:** `examples/`, a uv workspace member with its own `pyproject.toml` (not published), depending on `mactp` from the workspace. One folder per scenario, each self-checking against its expected decisions by offline replay, listed in `examples/manifest.toml` and run in CI by `tests/examples/`. Framework and benchmark dependencies live in the examples' `pyproject.toml`, not the SDK's. Modelled on MCP's `examples/stories/`.
-- **Schemas:** `schema/`, MAP schemas copied from `map-spec` at a pinned commit (`schema/PINNED.json`: commit and sha256). Tests check that records and mandates the SDK writes validate against them, and run the spec's conformance fixtures.
+- **Schemas:** `schema/`, MAP schemas copied from `map` at a pinned commit (`schema/PINNED.json`: commit and sha256). Tests check that records and mandates the SDK writes validate against them, and run the spec's conformance fixtures.
 - **Experiments** stay outside (private `actai/experiments`); they depend on `mactp` the same way the examples do.
 
 ## 0.1.0 (current)
@@ -73,7 +73,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [ ] `limits` with distinct-value counts (`unit: "distinct"`, e.g. one `repo` per run), with the mandate-field work
 - [ ] `mactp mandate draft`: MCP annotations (`readOnlyHint` → `read_only`, `destructiveHint` → `irreversible`) as starting suggestions for tiers, never authority
 
-**Decided Dec 15 (in 0.2.0; spec side in map-spec's ROADMAP, "Decided Dec 15")**
+**Decided Dec 15 (in 0.2.0; spec side in the map repo's ROADMAP, "Decided Dec 15")**
 - [ ] `mactp audit` reads `mactp.run` output; `mactp.run` saves the signed mandate(s) and the public key (`keys.json`) beside the log, so a 0.2 run's `mandate_ref` can be checked
 - [ ] Closing record, written by `run.close()` (`completed`) or on an exception in `with run:` (`aborted`, with the error); the receipt (0.2.0a2) then also names it
 - [ ] `recover()` also writes the closing record (`recovered`, `closed_by: recovery`) after marking open calls `uncertain`
@@ -102,7 +102,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 **Repository (aligned with MCP's Python SDK)**
 - [ ] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log). Dec 13 (0.2.0a1): `examples/pay-the-bill` (runs offline, checked by `tests/test_examples.py`); the uv workspace and manifest still to do
 - [ ] `tests/examples/` runs every example in the manifest
-- [x] `schema/` with `PINNED.json`; validation tests against it; spec fixtures as conformance tests. Done Dec 12: `tools/pin_schema.py` copies `schemas/draft` and `fixtures/draft` from map-spec (`eba9224`); `mactp.shared.schema.schema_errors()`; `tests/test_schema_pin.py` checks the pin and runs the fixtures through the schema. Checks beyond the schema (chain, links, decision floor) follow as the SDK writes 0.2 records
+- [x] `schema/` with `PINNED.json`; validation tests against it; spec fixtures as conformance tests. Done Dec 12: `tools/pin_schema.py` copies `schemas/draft` and `fixtures/draft` from map (`a85d2ca`); `mactp.shared.schema.schema_errors()`; `tests/test_schema_pin.py` checks the pin and runs the fixtures through the schema. Checks beyond the schema (chain, links, decision floor) follow as the SDK writes 0.2 records
 - [ ] CI (`.github/workflows`): tests, examples, schema pin check
 - [ ] `VERSIONING.md` (semver; what a minor may change while 0.x) and `RELEASE.md` (weekly release steps; release notes state the conformance level)
 

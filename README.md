@@ -4,9 +4,9 @@
 
 The rule it enforces: *an action with no chain to a signed mandate does not execute.*
 
-The protocol is MAP; `mactp` is the package, import and command name. The spec, schemas and validator live in [`map-spec`](https://github.com/modelaccountabilityprotocol/map-spec). Site: [modelaccountabilityprotocol.io](https://modelaccountabilityprotocol.io).
+The protocol is MAP; `mactp` is the package, import and command name. The spec, schemas and validator live in [`map`](https://github.com/modelaccountabilityprotocol/map). Site: [modelaccountabilityprotocol.io](https://modelaccountabilityprotocol.io).
 
-> **Status: 0.2.0a2, alpha (Dec 2026).** Writes MAP 0.2 records (the [0.2 draft spec](https://github.com/modelaccountabilityprotocol/map-spec/blob/main/SPEC-0.2-draft.md)) for one agent in a Python loop you control. APIs may change before 0.2.0. Not on PyPI yet. What each release adds: [ROADMAP.md](ROADMAP.md).
+> **Status: 0.2.0a2, alpha (Dec 2026).** Writes MAP 0.2 records (the [0.2 draft spec](https://github.com/modelaccountabilityprotocol/map/blob/main/SPEC-0.2-draft.md)) for one agent in a Python loop you control. APIs may change before 0.2.0. Not on PyPI yet. What each release adds: [ROADMAP.md](ROADMAP.md).
 
 ## Install
 
@@ -112,9 +112,9 @@ OpenTelemetry (`pip install 'mactp[otel]'`, `Engine(otel=True)`) annotates spans
 
 ```bash
 pip install -e ".[dev]"
-pytest -q          # with ../map-spec checked out beside this repo, the MAP 0.2 logs are also run through map-validate
+pytest -q          # with the map repo checked out beside this one (../map), the MAP 0.2 logs are also run through map-validate
 ```
 
 ## Licence
 
-Code: Apache-2.0 (`LICENSE`). The MAP specification text is CC-BY-4.0 and lives in `map-spec`.
+Code: Apache-2.0 (`LICENSE`). The MAP specification and schemas (Apache-2.0) live in [`map`](https://github.com/modelaccountabilityprotocol/map).

@@ -1,0 +1,14 @@
+name: Feature or adapter
+description: A new API, option or framework adapter.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need to do that you can't today?
+    validations: {required: true}
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you suggest
+      description: For an adapter, name the framework and version.

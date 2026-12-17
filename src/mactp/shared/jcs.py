@@ -1,6 +1,6 @@
 """JCS (RFC 8785): the canonical JSON form that MAP signs and hashes (decided Dec 2, 2026).
 
-Started from ``map_validate.digest.jcs`` in map-spec, with numbers serialized as ECMAScript does
+Started from ``map_validate.digest.jcs`` in map, with numbers serialized as ECMAScript does
 (RFC 8785 §3.2.2.3): plain decimal from 1e-6 up to 1e21, exponent form outside that range. Python's
 ``repr`` switches to exponents at different points (1e-05, 1e+16), which would make a Python
 signer and a browser verifier disagree on the same mandate.

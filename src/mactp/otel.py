@@ -1,6 +1,6 @@
 """OpenTelemetry for MAP records: ``act_ai.*`` attributes on the action's span.
 
-Attribute names and meanings: ``map-spec/otel/attributes.md`` (Dec 1, 2026). The span carries a
+Attribute names and meanings: ``otel/attributes.md`` in the map repo (Dec 1, 2026). The span carries a
 searchable summary; the signed record stays the receipt. Spans are sampled and can be dropped,
 so nothing may be gated on telemetry.
 

@@ -1,5 +1,5 @@
 """Run (SDK 0.2.0; named Guard until Dec 13): calls before they run, outcomes after, retries, recovery. Every log written here is
-checked with the pinned schema and, when map-spec is next to this repo, with map-validate's log checks
+checked with the pinned schema and, when the map repo is next to this one, with map-validate's log checks
 (``complete=True``: every allowed consequential call has an outcome)."""
 
 from __future__ import annotations
