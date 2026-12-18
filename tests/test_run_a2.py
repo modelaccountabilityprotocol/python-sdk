@@ -170,7 +170,8 @@ def test_close_returns_a_receipt_that_matches_the_log(tmp_path):
     assert got == [rcpt] and g.close() is rcpt  # closing again returns the same receipt
     recs = _records(tmp_path)
     assert rcpt["run_id"] == g.run_id and rcpt["map_receipt"] == "0.2"
-    assert rcpt["heads"] == [{"agent_id": "assistant", "seq": 4, "digest": record_digest(recs[-1])}]
+    assert recs[-1]["close"]["status"] == "completed"  # the closing record (0.2.0, §7.5)
+    assert rcpt["heads"] == [{"agent_id": "assistant", "seq": 5, "digest": record_digest(recs[-1])}]
     assert verify_receipt(tmp_path / "map.jsonl", rcpt) == (True, "matches the receipt")
     with pytest.raises(RuntimeError, match="closed"):
         g.before("read_file", {"path": "bill.txt"})
@@ -187,7 +188,7 @@ def test_the_receipt_catches_changes_at_the_end(tmp_path, tamper, says):
     p = tmp_path / "map.jsonl"
     lines = p.read_text().splitlines()
     if tamper == "edit-last":
-        r = json.loads(lines[-1]); r["outcomes"][0]["output"]["content"] = {"ok": False}; lines[-1] = json.dumps(r)
+        r = json.loads(lines[-1]); r["close"]["status"] = "aborted"; lines[-1] = json.dumps(r)  # the closing record
     elif tamper == "drop-last":
         lines = lines[:-1]
     else:  # a well-formed record appended after the close
@@ -232,9 +233,9 @@ def test_cli_verify_log_checks_the_receipt(tmp_path, capsys):
 
 def test_audit_fails_on_a_folder_it_cannot_audit(tmp_path):
     assert audit_run(tmp_path / "does-not-exist")["ok"] is False
-    _closed_run(tmp_path)  # a mactp.run log: map.jsonl, not the experiments' map_records.jsonl
+    _closed_run(tmp_path)  # a Run's log with no mandates.jsonl beside it (0.2.0: mactp.run writes one)
     rep = audit_run(tmp_path)
-    assert rep["ok"] is False and "mactp verify-log" in rep["problems"][0]
+    assert rep["ok"] is False and any("not in mandates.jsonl" in x for x in rep["problems"])
 
 
 def test_a_refusal_survives_a_restart_under_the_runs_own_mandate(tmp_path):

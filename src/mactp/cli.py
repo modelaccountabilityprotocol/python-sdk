@@ -108,13 +108,30 @@ def _verify_log(a: argparse.Namespace) -> int:
     print(f"{'OK' if ok else 'FAIL'}  {n} records  chain: {msg}")
     if not ok:
         return 1
-    if a.receipt:
-        from .shared.record import verify_receipt
+    first = json.loads(Path(a.log).read_text().splitlines()[0]) if n else {}
+    if first.get("map_version") == "0.2":  # log states (§7.5): complete, open or broken
+        from .shared.record import log_state, verify_checkpoint, verify_close, verify_receipt
 
-        rok, rmsg = verify_receipt(a.log, json.loads(Path(a.receipt).read_text()))
-        print(f"{'OK' if rok else 'FAIL'}  receipt: {rmsg}")
-        if not rok:
+        recs = [json.loads(x) for x in Path(a.log).read_text().splitlines() if x.strip()]
+        cok, cmsg = verify_close(recs)
+        if not cok:
+            print(f"FAIL  closing record: {cmsg}")
+        rcpt = json.loads(Path(a.receipt).read_text()) if a.receipt else None
+        if rcpt is not None:
+            closed = bool(recs) and recs[-1].get("close") is not None
+            rok, rmsg = verify_receipt(a.log, rcpt)
+            if not rok and verify_checkpoint(a.log, rcpt)[0]:
+                rok, rmsg = verify_checkpoint(a.log, rcpt)
+                rmsg += "" if not closed else " (a checkpoint; the closing record covers the rest)"
+            print(f"{'OK' if rok else 'FAIL'}  receipt: {rmsg}")
+        st = log_state(a.log, rcpt)
+        extra = f", anchored up to {st['anchored']}" if st.get("anchored") else ""
+        print(f"{'OK' if st['state'] != 'broken' else 'FAIL'}  log {st['state']}{extra}")
+        if st["state"] == "broken":
             return 1
+    elif a.receipt:
+        print("FAIL  receipt: receipts are defined for MAP 0.2 logs")
+        return 1
     if a.validate:
         try:
             from map_validate import v02
@@ -168,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     vl.add_argument("log")
     vl.add_argument("--validate", action="store_true", help="also run map-validate's log checks (MAP 0.2)")
     vl.add_argument("--incomplete", action="store_true", help="a run still in progress: skip the missing-outcome check")
-    vl.add_argument("--receipt", help="the run's receipt (JSON, from run.close()): the log must still match it")
+    vl.add_argument("--receipt", help="the run's receipt (JSON, from run.close()) or a checkpoint taken during the run: the log must still match it")
     vl.set_defaults(fn=_verify_log)
 
     au = sub.add_parser("audit", help="audit run folders (records, mandates, keys)")

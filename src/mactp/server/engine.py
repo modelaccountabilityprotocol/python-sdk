@@ -748,6 +748,48 @@ class Engine:
         return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation, dec,
                         checks, basis, resolution)
 
+    def refuse(self, tool: str, args: dict[str, Any], *, mandate: Mandate | None, rule: str, reason: str,
+               tool_call_id: str | None = None, run: dict[str, Any] | None = None) -> Decision:
+        """Block a call without deciding it, and record the block (MAP 0.2): ``rule`` is a non-G code,
+        ``unavailable`` (a decider, Verifier, signer or required checkpoint recipient could not be reached; fail
+        closed) or ``stopped`` (the run was stopped). Nothing that decides changes the arguments (§5.3)."""
+        if self.record_version != "0.2":
+            raise ValueError("refuse() writes MAP 0.2 records")
+        from ..shared.record import h02, model_block
+
+        policy = mandate or self.standing
+        tier = policy.tier_of(tool)
+        aid = tool_call_id or new_ulid()
+        try:
+            authenticated = self.authenticate(mandate)
+        except Exception:  # noqa: BLE001  checking the signature may be what failed
+            authenticated = False
+        checks = [{"kind": "rule", "result": "block", "rule": rule, "reason": reason}]
+        rec: dict[str, Any] = {
+            "map_version": "0.2", "record_id": new_ulid(), "issued_at": utc_now(),
+            "step": {"run_id": (run or {}).get("run_id") or self.run_id,
+                     "agent": {"agent_id": self.agent_id, "role": self.agent_role, "embodiment": self.embodiment},
+                     "seq": 1, "prev": None},
+            "model": model_block(self.doer_model),
+        }
+        if mandate is not None:
+            rec["mandate_ref"] = mandate.ref
+        crit = set(policy.critical_args.get(tool, []))
+        rec["actions"] = [{
+            "action_id": aid, "kind": "tool", "tool": tool, "tool_call_id": tool_call_id, "tier": tier,
+            "args_hash": h02(dict(args)),
+            "arguments": [{"argument_id": f"{aid}.{k}", "name": k, "value": v, "value_hash": h02(v), "critical": k in crit}
+                          for k, v in args.items()],
+            "enforcement_point": self.enforcement_point,
+            "authorization": {"mandate_authenticated": bool(authenticated), "decision": "block", "basis": "rule",
+                              "checks": checks},
+        }]
+        rec["trust_refs"] = []
+        rec["attestation"] = {"issuer": "self"}
+        if self.log is not None:
+            rec = self.log.append(rec)
+        return Decision(False, reason, tier, bool(authenticated), None, None, rec, None, None, "block", checks, "rule", None)
+
     def record_outcome(self, decision: Decision, status: str = "succeeded", *, output: Any = None,
                        error: dict[str, Any] | None = None, **kw: Any) -> dict[str, Any]:
         """Write the outcome of an allowed call (MAP 0.2 §6): a record of its own, in the same log.

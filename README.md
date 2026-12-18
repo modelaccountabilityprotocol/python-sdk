@@ -59,6 +59,23 @@ Each call gets one decision, `allow`, `block`, `ask` or `escalate`, with the che
 
 Every decision is written before the call runs; every allowed call gets an outcome (`succeeded`, `failed`, `uncertain`, `not_run`). `run.recover()` marks calls left without one as `uncertain`, for example after a crash; a run reopened on the same log picks up its budgets, tool outputs and refusals from the records. A retry of an `uncertain` call (`retry_of=`) is put to you, since the first attempt may have taken effect, unless the grant sets `idempotent_retry` and the call carries an `idempotency_key`.
 
+## Recording without a mandate
+
+Gateways, observability tools and agent frameworks can write MAP records without adopting MANDATE.md: the
+**record-only profile** (spec §1.2). The log has the same hash chains, outcomes, closing record and receipt; it
+shows what was called and how it came out, not that anyone authorized it.
+
+```python
+rec = mactp.Recorder("runs/today/map.jsonl", agent_id="assistant")
+c = rec.call("send_email", {"to": "team@example.com"}, tool_call_id="call_7", tier="consequential")
+rec.outcome(c, {"message_id": "M-77"})
+receipt = rec.close()
+```
+
+A writer with its own policy engine records its decisions too, naming the policy once:
+`mactp.Recorder(path, policy_ref={"engine": "cedar", "id": "acme-agent-policies", "digest": "sha256:…"})`, then
+`rec.call(tool, args, decision="block", rule="forbid-external-email")`.
+
 ## What the log proves
 
 Each record carries the digest of the one before it, so an edited, removed or reordered record breaks the chain at the next record. That alone does not cover the end of the log, and whoever writes the log can rewrite it and recompute every digest. The **receipt** closes both gaps: `run.close()` (or leaving `with run:`) returns the digest of the last record, which commits to every record before it, and `receipt=` hands it to someone other than the writer. Whoever holds it can tell whether any record was changed, removed or added afterwards:
@@ -66,6 +83,14 @@ Each record carries the digest of the one before it, so an edited, removed or re
 ```bash
 mactp verify-log runs/today/map.jsonl --validate --receipt receipt.json
 ```
+
+A run ends with a **closing record** (`completed`, `aborted` with the error, or `recovered` via
+`run.recover(close=True)`), so the receipt also commits to how it ended. During the run, `checkpoint=` on
+`mactp.run` hands out a receipt of the log so far after every allowed consequential or irreversible call; if the
+standing mandate says `record.checkpoint: required`, those calls are blocked (rule `unavailable`) while a checkpoint
+cannot be delivered. `mactp verify-log` reports each log as `complete`, `open` (anchored up to a given checkpoint)
+or `broken`. `mactp.run` also saves the signed mandates and the public key beside the log, so `mactp audit FOLDER`
+checks every `mandate_ref`.
 
 A receipt covers changes made after it was issued. It does not show that the writer recorded truthfully at the time; that needs the check to run outside the agent's process (a remote Verifier, on the roadmap).
 
@@ -80,15 +105,19 @@ mactp verify-log runs/today/map.jsonl --validate --receipt receipt.json  # chain
 mactp audit RUN_FOLDER                            # run folders: records, mandates, keys
 ```
 
-## What 0.2.0a2 does and doesn't do
+## What 0.2.0 does and doesn't do
+
+*Work in progress on `dev` (Dec 18, 2026); 0.2.0a2 is the latest tag.*
 
 | Supported | Not yet (see [ROADMAP.md](ROADMAP.md)) |
 |---|---|
 | One agent, sequential tool calls, in your Python loop | Framework adapters (LangGraph next), Claude Code hooks, an MCP proxy |
 | MANDATE.md (YAML front matter plus text sections), signing, standing and task mandates | Plain-text mandates without front matter (the fixed phrasings), `mactp mandate draft` |
-| Rule and text checks, ask and escalate, outcomes, retries (`retry_of`), recovery and resuming a run from its log | Spending `limits` across calls, redaction policy, `run.stop`, a remote Verifier |
-| The run's receipt (`close()`, `with run:`, `receipt=`), `verify-log --receipt` | Checkpoints during the run, a closing record, a decider that signs its decisions |
-| MAP 0.2 records that pass map-validate; `mactp` CLI | Parallel calls, delegation to other agents (levels 2–4); OTel attributes for 0.2 records |
+| Rule and text checks, ask and escalate, outcomes, retries (`retry_of`), recovery and resuming a run from its log | Spending `limits` across calls; the full redaction policy (only outputs so far); a remote Verifier |
+| Record-only logs (`mactp.Recorder`), with or without an external policy's decisions | Handoff between agents (level 3, 0.2.3) |
+| Closing record, receipt, checkpoints (`checkpoint=`, `record.checkpoint: required`), log states | A decider that signs its decisions (with the remote Verifier) |
+| Fail closed (`unavailable`), `run.stop()` (`stopped`), an inline output cap (`max_inline`) | Parallel calls, delegation to other agents (levels 2–4) |
+| MAP 0.2 records that pass map-validate; OTel `act_ai.authorization.*`; `mactp` CLI | |
 
 **Record formats.** New records are MAP `"0.2"`. Records written before (`"0.2-draft"`, including the EXP-01 release runs published with the launch, and `"0.1"`) stay as written: they are hash-chained receipts. `mactp verify-log` and `mactp audit` check all three; `mactp.compat.read_record` reads older ones. The experiments pin `Engine(record_version="0.2-draft")`.
 
@@ -96,7 +125,7 @@ mactp audit RUN_FOLDER                            # run folders: records, mandat
 
 | Package | Role | What's in it |
 |---|---|---|
-| `mactp` | Entry points | `mactp.run(...)` (wires a run in one call), `mactp.Run`, `mactp.Blocked`; `cli` (the `mactp` command); `audit` |
+| `mactp` | Entry points | `mactp.run(...)` (wires a run in one call), `mactp.Run`, `mactp.Blocked`, `mactp.Recorder` (record-only); `cli` (the `mactp` command); `audit` |
 | `mactp.shared` | The protocol. No model calls, no network | `mandate` (MANDATE.md, tiers, grants, standing and task layers, `effective()`), `signing` (detached JWS over JCS, ed25519, levels 0–3), `record` (0.2 and 0.2-draft serializers, `RecordLog` with one chain per agent, `verify_log`, outcome records), `context` (`RunContext`, `Observation`), `decider` (the `Decider` interface), `schema` (pinned MAP schemas), `ask`, `ulid`, `jcs` |
 | `mactp.server` | The checking side (the Verifier) | `gate` (the rule check), `verifier.llm` (the model-backed text check), `engine` (`Engine`: authenticate → rule check → text check → validation → ask or escalate → record) |
 | `mactp.client` | The checked side | `Run` (the client's handle on one accountable run; talks to any `Decider`), `compiler` (the Accountable role: request → task mandate before any tool output) |
@@ -106,7 +135,7 @@ mactp audit RUN_FOLDER                            # run folders: records, mandat
 
 Import rule (role separation): `shared` imports no role; `server` imports neither `client` nor `principal`; `client` and `principal` import neither `server` nor each other. The package boundary is the trust boundary (tested in `tests/test_core.py`).
 
-OpenTelemetry (`pip install 'mactp[otel]'`, `Engine(otel=True)`) annotates spans with `act_ai.*` attributes for 0.2-draft records; the 0.2 names (`act_ai.authorization.*`) come in 0.2.0.
+OpenTelemetry (`pip install 'mactp[otel]'`, `Engine(otel=True)` or `mactp.otel.annotate_span`) annotates spans with the MAP 0.2 names: `act_ai.authorization.*` for the decision and one `act_ai.authorization.check` event per check (map `otel/README.md` maps the earlier `act_ai.gate.*` and `act_ai.verifier.*`; `tools/rename_otel_attributes.py` there rewrites stored traces).
 
 ## Test
 

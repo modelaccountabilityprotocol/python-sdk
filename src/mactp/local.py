@@ -75,6 +75,7 @@ def run(
     run_id: str | None = None,
     min_level: dict[str, int] | None = None,
     receipt: Any = None,
+    checkpoint: Any = None,
 ) -> Run:
     """A started ``Run`` for ``request`` under ``mandate``.
 
@@ -92,6 +93,8 @@ def run(
 
     ``receipt``: called with the run's receipt when the run is closed (``run.close()``, or leaving a ``with``
     block): hand it to the principal or a witness, someone other than the log's writer (§7.4).
+    ``checkpoint``: called with a receipt of the log so far after every allowed consequential or irreversible call
+    (§7.5); required delivery is set by the standing mandate (``record.checkpoint: required``).
     """
     m = _mandate(mandate)
     st = _mandate(standing) if standing is not None else (m if m.kind == "standing" else None)
@@ -122,7 +125,40 @@ def run(
         run_id=run_id,
         min_level=min_level,
     )
-    return Run(engine, receipt=receipt).start(request, m, run_id=run_id)
+    if isinstance(log, (str, Path)):
+        _save_audit_files(Path(log).parent, request, st, m, pubkey)
+    return Run(engine, receipt=receipt, checkpoint=checkpoint).start(request, m, run_id=run_id)
+
+
+def _save_audit_files(folder: Path, request: str, standing: Mandate, mandate: Mandate, pubkey: bytes) -> None:
+    """Beside the log: the signed mandate(s) the records cite (``mandates.jsonl``) and the public key that signed
+    them (``keys.json``), so ``mactp audit FOLDER`` can check every ``mandate_ref`` without the agent (0.2.0).
+    Lines already there are kept (a resumed run); never the private key."""
+    import json
+
+    from .shared.signing import jwk_thumbprint, public_jwk
+
+    folder.mkdir(parents=True, exist_ok=True)
+    mpath = folder / "mandates.jsonl"
+    have = set()
+    if mpath.exists():
+        have = {json.loads(x).get("mandate_ref") for x in mpath.read_text().splitlines() if x.strip()}
+    with mpath.open("a") as f:
+        for ev, md in (("standing", standing), ("task", mandate)):
+            if md.signature is None or md.ref in have:
+                continue
+            have.add(md.ref)
+            f.write(json.dumps({"event": ev, "request": request, "standing_id": standing.id,
+                                "mandate_ref": md.ref, "mandate": md.to_dict()}, ensure_ascii=False) + "\n")
+    kpath = folder / "keys.json"
+    doc = json.loads(kpath.read_text()) if kpath.exists() else {
+        "note": "Public keys that signed the mandates in this folder. Private keys are never saved.", "keys": {}}
+    jwk = public_jwk(pubkey)
+    kid = jwk_thumbprint(jwk)
+    if kid not in doc.setdefault("keys", {}):
+        doc["keys"][kid] = {"alg": "EdDSA", "jwk": jwk, "signer": (mandate.signature or {}).get("signer"),
+                            "level": (mandate.signature or {}).get("level", 1)}
+        kpath.write_text(json.dumps(doc, indent=1) + "\n")
 
 
 __all__ = ["run"]

@@ -1,10 +1,10 @@
 {
   "source": "map schemas/draft",
-  "commit": "ee9298761846e34b2effe287529160dcf8d87c05",
+  "commit": "13f4ac3361f513d14f09678fc2d26f9cb5319b1c",
   "files": {
-    "record.schema.json": "sha256:c0f4f48cfae9ae54a2728e2c6df0fd8ec02b94198c8240a52b41f7f13ed956af",
-    "mandate.schema.json": "sha256:55cffb74a05bdbd36424803d30606ce01ca22d984bf13c2abc60a96de9479169",
+    "record.schema.json": "sha256:b9dcbe58d3791a68707ca7dacd587d848e5f5459deb86dfeb943ea0fa444bac4",
+    "mandate.schema.json": "sha256:154f4621ec5dc84ffa3cb4f12b9bb88bb976decdac6b8032087d70255f017396",
     "extensions/attribution.schema.json": "sha256:eba0e6d5f9376ecbb6bbe7d5668c7a4fb1ed80038eb30d8e0f61a85471a5a97c"
   },
-  "fixtures": "sha256:198bd94ce748d9dc7a2348e400dc445d9062bb6e4c77d4b12fd9872840705d58"
+  "fixtures": "sha256:2585a961f4737c12d977c07e40eaf7c5e908e0bf2531e8d98901e41345b2020a"
 }

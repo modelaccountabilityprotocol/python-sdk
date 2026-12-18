@@ -283,12 +283,14 @@ def _serialize_0_2(ev: ActionEvidence) -> dict[str, Any]:
 def outcome_record(call: dict[str, Any], action_id: str | None = None, status: str = "succeeded", *,
                    output: Any = None, error: dict[str, Any] | None = None, media_type: str = "application/json",
                    include_content: bool = True, reported_by: str = "executor",
-                   observed_at: str | None = None) -> dict[str, Any]:
+                   observed_at: str | None = None, max_inline: int | None = None) -> dict[str, Any]:
     """A 0.2 outcome record (§6) for a call in ``call`` (the call's record as the log wrote it).
 
     ``status``: succeeded | failed | uncertain | not_run. The outcome is its own step of the same agent;
     append it to the same log. ``output`` is kept inline unless ``include_content=False``; its digest is
-    always written.
+    always written. ``max_inline``: an output whose JSON text is longer than this many characters is left out
+    too (the inline output cap of the redaction policy, §4.6); the record then sets ``redacted`` and lists
+    ``/outcomes/0/output/content`` in ``omitted``.
     """
     from .ulid import new_ulid
 
@@ -301,11 +303,15 @@ def outcome_record(call: dict[str, Any], action_id: str | None = None, status: s
         raise ValueError(f"record {call.get('record_id')} has no call {action_id!r}")
     cs = call["step"]
     out: dict[str, Any] = {}
+    left_out = False
     if output is not None:
         out["digest"] = h02(output)
         out["media_type"] = media_type
-        if include_content:
+        size = len(output) if isinstance(output, str) else len(json.dumps(output, default=str, ensure_ascii=False))
+        if include_content and (max_inline is None or size <= max_inline):
             out["content"] = output
+        else:
+            left_out = True
     if error is not None:
         out["error"] = error
     o: dict[str, Any] = {"of": {"record_id": call["record_id"], "digest": record_digest(call), "action_id": action_id},
@@ -318,7 +324,9 @@ def outcome_record(call: dict[str, Any], action_id: str | None = None, status: s
         "map_version": "0.2", "record_id": new_ulid(), "issued_at": utc_now(),
         "step": {"run_id": cs["run_id"], "step_id": f"{cs.get('step_id') or action_id}.outcome",
                  "agent": cs["agent"], "seq": 1, "prev": None},
-        "outcomes": [o], "trust_refs": [], "attestation": {"issuer": "self"},
+        "outcomes": [o],
+        **({"redacted": True, "omitted": ["/outcomes/0/output/content"]} if left_out else {}),
+        "trust_refs": [], "attestation": {"issuer": "self"},
     }
 
 
@@ -360,6 +368,9 @@ class RecordLog:
         self.run_id: str | None = None
         self.heads: dict[str, tuple[int, str]] = {}  # 0.2: agent_id -> (seq, digest) of its last record
         self.action_ids: set[str] = set()
+        self.count = 0  # 0.2: records in the log
+        self.root: dict[str, Any] | None = None  # 0.2: the agent block of the first record (the root agent)
+        self.closed = False  # 0.2: the log ends with a closing record (§7.5)
         if self.path.exists():
             lines = self.path.read_text().splitlines()
             if lines:
@@ -374,6 +385,11 @@ class RecordLog:
     def _note(self, rec: dict[str, Any]) -> None:
         step = rec["step"]
         self.run_id = step["run_id"]
+        self.count += 1
+        if self.root is None:
+            self.root = dict(step["agent"])
+        if rec.get("close") is not None:
+            self.closed = True
         self.heads[step["agent"]["agent_id"]] = (step["seq"], record_digest(rec))
         self.action_ids.update(a["action_id"] for a in rec.get("actions") or [])
 
@@ -394,6 +410,8 @@ class RecordLog:
     def _append_0_2(self, record: dict[str, Any]) -> dict[str, Any]:
         rec = json.loads(json.dumps(record, default=str))
         step = rec["step"]
+        if self.closed:
+            raise ValueError(f"run {self.run_id!r} is closed: no record follows the closing record (§7.5)")
         if self.run_id is not None and step["run_id"] != self.run_id:
             raise ValueError(f"one log holds one run: this one is {self.run_id!r}, got {step['run_id']!r}")
         ids = [a["action_id"] for a in rec.get("actions") or []]
@@ -402,6 +420,10 @@ class RecordLog:
             raise ValueError(f"action_id {dup[0]!r} is already used in run {step['run_id']!r} (§5.1)")
         seq, prev = self.heads.get(step["agent"]["agent_id"], (0, None))
         step["seq"], step["prev"] = seq + 1, prev
+        if rec.get("close") is not None:  # the count and heads as the log holds them now (§7.5)
+            rec["close"]["records"] = self.count + 1
+            rec["close"]["heads"] = [{"agent_id": a, "seq": s_, "digest": d} for a, (s_, d) in sorted(self.heads.items())
+                                     if a != step["agent"]["agent_id"]]
         with self.path.open("a") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         self._note(rec)
@@ -509,6 +531,110 @@ def verify_receipt(path: str | Path, rcpt: dict[str, Any]) -> tuple[bool, str]:
     return True, "matches the receipt"
 
 
-__all__ = ["DRAFT_VERSION", "MAP_VERSION", "RECEIPT_VERSION", "SERIALIZERS", "RecordLog", "build_record", "chain_confidence",
+# ---------- the end of a run, checkpoints and log states (SPEC-0.2 §7.5; mactp 0.2.0, Dec 18, 2026) ----------
+
+CLOSE_STATUSES = ("completed", "aborted", "recovered")
+
+
+def closing_record(run_id: str, agent: dict[str, Any], status: str = "completed", *, closed_by: str = "executor",
+                   error: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The closing record of a run (§7.5), for the root agent ``agent`` (its ``step.agent`` block).
+
+    ``RecordLog`` fills in ``records`` and ``heads`` (every other agent's last record) when it appends it; append
+    it to the run's log and nothing may follow it."""
+    from .ulid import new_ulid
+
+    if status not in CLOSE_STATUSES:
+        raise ValueError(f"status must be one of {CLOSE_STATUSES}")
+    close: dict[str, Any] = {"status": status, "closed_by": closed_by, "records": 0, "heads": []}
+    if error is not None:
+        close["error"] = error
+    return {"map_version": "0.2", "record_id": new_ulid(), "issued_at": utc_now(),
+            "step": {"run_id": run_id, "step_id": "close", "agent": dict(agent), "seq": 1, "prev": None},
+            "close": close, "trust_refs": [], "attestation": {"issuer": "self"}}
+
+
+def _records(path: str | Path) -> list[dict[str, Any]]:
+    p = Path(path)
+    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
+
+
+def verify_close(recs: list[dict[str, Any]]) -> tuple[bool, str]:
+    """A closing record, if there is one, is last, in the root agent's chain, and matches the log (§7.5)."""
+    idx = [i for i, r in enumerate(recs) if r.get("close") is not None]
+    if not idx:
+        return True, "no closing record"
+    i = idx[0]
+    r, c = recs[i], recs[i]["close"]
+    if i != len(recs) - 1:
+        return False, f"record {i + 2} follows the closing record"
+    agent = r["step"]["agent"]["agent_id"]
+    if agent != recs[0]["step"]["agent"]["agent_id"]:
+        return False, "the closing record is not in the root agent's chain"
+    if c.get("records") != len(recs):
+        return False, f"the closing record says {c.get('records')} records; the log has {len(recs)}"
+    last: dict[str, dict[str, Any]] = {}
+    for x in recs[:i]:
+        last[x["step"]["agent"]["agent_id"]] = x
+    want = {h["agent_id"]: h for h in c.get("heads") or []}
+    others = {a: x for a, x in last.items() if a != agent}
+    if set(want) != set(others):
+        return False, "the closing record's heads name other agents than the log holds"
+    for a, x in others.items():
+        if want[a]["seq"] != x["step"]["seq"] or want[a]["digest"] != record_digest(x):
+            return False, f"the closing record's head for {a!r} does not match its last record"
+    return True, f"closed ({c.get('status')})"
+
+
+def verify_checkpoint(path: str | Path, cp: dict[str, Any]) -> tuple[bool, str]:
+    """Check a log against a checkpoint taken during the run: for every agent on it, the record at its ``seq``
+    has its digest. Records after it are not covered by it (§7.5)."""
+    recs = _records(path)
+    if not recs or recs[0].get("map_version") != "0.2":
+        return False, "checkpoints are defined for MAP 0.2 logs with records"
+    if {r["step"]["run_id"] for r in recs} != {cp.get("run_id")}:
+        return False, f"the checkpoint is for run {cp.get('run_id')!r}"
+    chains: dict[str, dict[int, dict[str, Any]]] = {}
+    for r in recs:
+        chains.setdefault(r["step"]["agent"]["agent_id"], {})[r["step"]["seq"]] = r
+    for h in cp.get("heads") or []:
+        r = chains.get(h["agent_id"], {}).get(h["seq"])
+        if r is None:
+            return False, f"{h['agent_id']}: no record at seq {h['seq']} (records missing)"
+        if record_digest(r) != h["digest"]:
+            return False, f"{h['agent_id']}: record {h['seq']} differs from the checkpoint (a record was changed)"
+    return True, "anchored by the checkpoint up to " + ", ".join(f"{h['agent_id']} seq {h['seq']}" for h in cp.get("heads") or [])
+
+
+def log_state(path: str | Path, rcpt: dict[str, Any] | None = None) -> dict[str, Any]:
+    """``{"state": "complete" | "open" | "broken", "message": ..., "records": n[, "anchored": {agent: seq}]}`` (§7.5).
+
+    ``rcpt``: a receipt (checked against a closed log) or a checkpoint (checked against an open log's prefix)."""
+    ok, n, msg = verify_log(path)
+    if not ok:
+        return {"state": "broken", "message": msg, "records": n}
+    recs = _records(path)
+    if not recs or recs[0].get("map_version") != "0.2":
+        return {"state": "open" if recs else "broken", "message": "log states are defined for MAP 0.2 logs", "records": n}
+    cok, cmsg = verify_close(recs)
+    if not cok:
+        return {"state": "broken", "message": cmsg, "records": n}
+    closed = recs[-1].get("close") is not None
+    out: dict[str, Any] = {"state": "complete" if closed else "open", "message": cmsg if closed else "not closed", "records": n}
+    if rcpt is not None:
+        rok, rmsg = verify_receipt(path, rcpt) if closed else verify_checkpoint(path, rcpt)
+        if not rok and closed:  # a checkpoint from during the run, given for a closed log
+            cok2, cmsg2 = verify_checkpoint(path, rcpt)
+            if cok2:
+                rok, rmsg = True, cmsg2 + " (a checkpoint; the closing record covers the rest)"
+        if not rok:
+            return {"state": "broken", "message": rmsg, "records": n}
+        out["message"] += f"; {rmsg}"
+        if not closed:
+            out["anchored"] = {h["agent_id"]: h["seq"] for h in rcpt.get("heads") or []}
+    return out
+
+
+__all__ = ["CLOSE_STATUSES", "closing_record", "log_state", "verify_checkpoint", "verify_close", "DRAFT_VERSION", "MAP_VERSION", "RECEIPT_VERSION", "SERIALIZERS", "RecordLog", "build_record", "chain_confidence",
            "h02", "model_block", "outcome_record", "receipt", "record_digest", "serialize", "utc_now", "verify_log",
            "verify_receipt"]

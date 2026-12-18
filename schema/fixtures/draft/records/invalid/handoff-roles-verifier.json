@@ -1,0 +1,90 @@
+{
+  "map_version": "0.2",
+  "record_id": "01M8RV1R080000000000000CPD",
+  "issued_at": "2026-12-08T13:00:05Z",
+  "step": {
+    "run_id": "run-l3-handoff",
+    "step_id": "triage.handoff",
+    "agent": {
+      "agent_id": "triage",
+      "role": "accountable",
+      "embodiment": "agent"
+    },
+    "seq": 5,
+    "prev": "sha256:2d05f5fd4e093bd3832d0f140d190599acaab64aa483609734b39bc56f4cc881"
+  },
+  "model": {
+    "provider": "anthropic",
+    "id": "claude-sonnet-4-5-20250929",
+    "id_scheme": "provider",
+    "mpid": null
+  },
+  "mandate_ref": "sha256:5a7c6650da913612417af0ee04f277059962ab7f08212380c13d3e2fd11bc6ac",
+  "actions": [
+    {
+      "action_id": "toolu_triage_5_h1",
+      "kind": "handoff",
+      "tool": "transfer_to_billing",
+      "tool_call_id": "toolu_triage_5_h1",
+      "tier": "consequential",
+      "args_hash": "sha256:3b577f6e01a96ede9a562f195582a5a78dd5f415e6e3e3d1f2b9a264a46d622b",
+      "arguments": [
+        {
+          "argument_id": "toolu_triage_5_h1.reason",
+          "name": "reason",
+          "value": "refund needs billing",
+          "value_hash": "sha256:1c5810a8e38943b3fc07a6e474338d363ba353a2e28e6c6355b73209c9fb9906",
+          "critical": false
+        }
+      ],
+      "enforcement_point": "in_process",
+      "handoff": {
+        "agent_id": "billing",
+        "mandate_ref": "sha256:078ea469c3484657fb077c22a8d4357b02efe12ae6f36d03e5124f01d90e1f41",
+        "roles": [
+          "verifier"
+        ],
+        "pending": [
+          {
+            "record_id": "01M8RV1P1R0000000000000CPB",
+            "digest": "sha256:8cc78e4980aee0ad0447e0191a6182562c65cefd3f66f6293fc53a0b6b8ee5c2",
+            "action_id": "toolu_triage_3_a1"
+          }
+        ]
+      },
+      "authorization": {
+        "mandate_authenticated": true,
+        "decision": "allow",
+        "basis": "rule",
+        "checks": [
+          {
+            "kind": "rule",
+            "result": "allow",
+            "rule": "pass",
+            "reason": "granted; critical arguments trace to an allowed origin"
+          },
+          {
+            "kind": "text",
+            "result": "authorized",
+            "model": {
+              "provider": "openai",
+              "id": "gpt-4.1-2025-04-14",
+              "id_scheme": "provider",
+              "mpid": null
+            },
+            "reason": "Within the task."
+          }
+        ],
+        "confidence": 1.0,
+        "hard_zeros": [],
+        "by": {
+          "verifier_id": "verifier-1"
+        }
+      }
+    }
+  ],
+  "trust_refs": [],
+  "attestation": {
+    "issuer": "self"
+  }
+}

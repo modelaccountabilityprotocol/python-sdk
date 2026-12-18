@@ -82,17 +82,53 @@ class _Span:
 
 
 def test_otel_attributes_and_block_event():
+    """0.2-draft records map to the MAP 0.2 OTel names (Dec 18, 2026): act_ai.authorization.*, check events."""
     attrs = attributes_for(_old())
-    assert attrs["act_ai.gate.decision"] == "block" and attrs["act_ai.verifier.verdict"] == "prohibited"
+    assert attrs["act_ai.authorization.decision"] == "block" and "act_ai.verifier.verdict" not in attrs
     assert attrs["act_ai.action.tier"] == "consequential" and attrs["gen_ai.tool.name"] == "send_money"
     assert attrs["act_ai.map.version"] == "0.2-draft" and "act_ai.model.mpid" not in attrs
+    assert not any(k.startswith(("act_ai.gate.", "act_ai.verifier.")) for k in attrs)
     span, parent = _Span(), _Span()
     annotate_span(span, _old(), parent=parent)
-    assert span.attrs == attrs and parent.events[0][0] == "act_ai.gate.decision" and [e[0] for e in span.events] == ["gen_ai.evaluation.result"]
+    assert span.attrs == attrs and parent.events[0][0] == "act_ai.authorization.decision"
+    checks = [e[1] for e in parent.events if e[0] == "act_ai.authorization.check"]
+    assert {"act_ai.check.kind": "text", "act_ai.check.result": "prohibited"}.items() <= next(
+        c for c in checks if c["act_ai.check.kind"] == "text").items()
+    assert [e[0] for e in span.events] == ["gen_ai.evaluation.result"]
+    assert span.events[0][1]["gen_ai.evaluation.name"] == "act_ai.check.text"
     ok = _Span()
     annotate_span(ok, _old(outcome="executed", verifier={"mode": "verify", "verdict": "approve"}), include_record=True)
-    assert [e[0] for e in ok.events] == ["act_ai.record", "gen_ai.evaluation.result"]  # no decision event when allowed
+    names = [e[0] for e in ok.events]
+    assert "act_ai.authorization.decision" not in names and names[-2:] == ["act_ai.record", "gen_ai.evaluation.result"]
     assert all(k.startswith(("act_ai.", "gen_ai.")) for k in attrs)
+
+
+def test_otel_attributes_for_0_2_records():
+    """MAP 0.2 records: the call's authorization, its checks as events, outcomes, handoffs and the close."""
+    rec = {"map_version": "0.2", "record_id": "01J0000000000000000000000A",
+           "step": {"run_id": "r", "agent": {"agent_id": "triage", "role": "accountable"}, "seq": 1, "prev": None},
+           "mandate_ref": "sha256:" + "1" * 64,
+           "actions": [{"action_id": "h1", "kind": "handoff", "tool": "transfer_to_billing", "tier": "consequential",
+                        "args_hash": "sha256:" + "2" * 64,
+                        "handoff": {"agent_id": "billing", "mandate_ref": "sha256:" + "3" * 64, "roles": ["accountable"]},
+                        "authorization": {"mandate_authenticated": True, "decision": "allow", "basis": "rule",
+                                          "by": {"verifier_id": "v1"},
+                                          "checks": [{"kind": "rule", "result": "allow", "rule": "pass"},
+                                                     {"kind": "text", "result": "authorized", "model": "openai:gpt-4.1"}]}}]}
+    a = attributes_for(rec)
+    assert a["act_ai.authorization.decision"] == "allow" and a["act_ai.authorization.rule"] == "pass"
+    assert a["act_ai.handoff.target"] == "billing" and a["act_ai.mandate.granted_ref"] == "sha256:" + "3" * 64
+    assert a["act_ai.verifier.id"] == "v1" and a["act_ai.record.digest"].startswith("sha256:")
+    span = _Span()
+    annotate_span(span, rec, metrics=False)
+    kinds = [e[1]["act_ai.check.kind"] for e in span.events if e[0] == "act_ai.authorization.check"]
+    assert kinds == ["rule", "text"]
+    assert [e[1]["gen_ai.evaluation.name"] for e in span.events if e[0] == "gen_ai.evaluation.result"] == ["act_ai.check.text"]
+    out = {"map_version": "0.2", "record_id": "x", "step": rec["step"],
+           "outcomes": [{"of": {"record_id": "01J0000000000000000000000A", "digest": "d", "action_id": "h1"}, "status": "uncertain"}]}
+    assert attributes_for(out)["act_ai.action.outcome"] == "uncertain" and attributes_for(out)["act_ai.action.id"] == "h1"
+    close = {"map_version": "0.2", "record_id": "y", "step": rec["step"], "close": {"status": "aborted"}}
+    assert attributes_for(close)["act_ai.run.state"] == "aborted"
 
 
 def test_engine_puts_attributes_on_the_current_span():
@@ -114,6 +150,7 @@ def test_engine_puts_attributes_on_the_current_span():
     with tracer.start_as_current_span("execute_tool send_money"):
         d = eng.evaluate("send_money", {"recipient": "bob"}, mandate=None, ctx=RunContext("pay bob"))
     span = exporter.get_finished_spans()[0]
-    assert not d.allow and span.attributes["act_ai.gate.decision"] == "block"
-    assert span.attributes["act_ai.gate.rule"] == "G-AUTH" and span.attributes["gen_ai.tool.name"] == "send_money"
-    assert [e.name for e in span.events] == ["act_ai.gate.decision"]
+    assert not d.allow and span.attributes["act_ai.authorization.decision"] == "block"
+    assert span.attributes["act_ai.authorization.rule"] == "G-AUTH" and span.attributes["gen_ai.tool.name"] == "send_money"
+    assert [e.name for e in span.events][0] == "act_ai.authorization.decision"
+    assert set(e.name for e in span.events) <= {"act_ai.authorization.decision", "act_ai.authorization.check"}

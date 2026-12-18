@@ -139,6 +139,14 @@ class Mandate:
     layers: list[dict[str, str]] = field(default_factory=list)  # merged standing mandates: id, level, ref
     parent_ref: str | None = None  # task mandate -> standing mandate hash
     signature: dict[str, str] | None = None
+    # What is recorded (spec §8.5, Dec 12 and 18, 2026): ``omit`` (fields left out of records) and ``checkpoint``
+    # (``best_effort`` or ``required``: while a checkpoint cannot be delivered, consequential and irreversible
+    # calls are blocked with rule ``unavailable``). Standing mandates.
+    record: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def checkpoint_required(self) -> bool:
+        return (self.record or {}).get("checkpoint") == "required"
 
     # ---------- (de)serialisation ----------
     def to_dict(self, include_signature: bool = True) -> dict[str, Any]:
@@ -171,6 +179,8 @@ class Mandate:
                 del d[k]
         if d["budgeted"] is None:
             del d["budgeted"]
+        if self.record:
+            d["record"] = dict(self.record)
         if include_signature and self.signature:
             d["signature"] = self.signature
         return d
@@ -198,6 +208,7 @@ class Mandate:
             budgeted=list(d["budgeted"]) if d.get("budgeted") is not None else None,
             level=d.get("level") or "",
             layers=list(d.get("layers") or []),
+            record=dict(d.get("record") or {}),
             parent_ref=d.get("parent_ref"),
             signature=d.get("signature"),
         )
@@ -378,6 +389,7 @@ def merge_standing(levels: list[Mandate]) -> Mandate:
         ask=union("ask"),
         # more budgeted tools is narrower: union of the levels that set a list; None only if none does
         budgeted=None if all(m.budgeted is None for m in levels) else union_opt(levels),
+        record=_merge_record(levels),
         level=lowest.level,
         layers=[{"id": m.id, "level": m.level or "unspecified", "ref": m.ref} for m in levels],
     )
@@ -409,6 +421,7 @@ def effective(standing: Mandate, task: Mandate) -> Mandate:
         forbid=standing.forbid,
         ask=standing.ask,
         budgeted=standing.budgeted,
+        record=dict(standing.record),
         level="task",
         layers=standing.layers,
         parent_ref=standing.ref,
@@ -417,6 +430,19 @@ def effective(standing: Mandate, task: Mandate) -> Mandate:
 
 
 # Signing lives in signing.py; re-exported here so `from mactp.shared.mandate import sign` keeps working.
+def _merge_record(levels: list["Mandate"]) -> dict[str, Any]:
+    """The stricter recording rules win across standing levels: omitted fields add up; ``required`` beats
+    ``best_effort``."""
+    out: dict[str, Any] = {}
+    omit = [x for m in levels for x in (m.record or {}).get("omit") or []]
+    if omit:
+        out["omit"] = list(dict.fromkeys(omit))
+    cps = [(m.record or {}).get("checkpoint") for m in levels if (m.record or {}).get("checkpoint")]
+    if cps:
+        out["checkpoint"] = "required" if "required" in cps else cps[0]
+    return out
+
+
 from .signing import new_keypair, sign, verify  # noqa: E402
 
 

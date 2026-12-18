@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 (unreleased, on `dev`)
+
+Against map at the 0.2 release candidate (`feat/0.2-freeze`, `13f4ac3`; schemas and fixtures re-pinned).
+
+- **Record-only profile** (spec §1.2): `mactp.Recorder` writes calls and outcomes without a mandate, with hash chains, a closing record and a receipt; with `policy_ref` it also records an external policy's decisions (`decision=`, `rule=`). Several agents in one log (`agent=`). One log is one profile.
+- **The end of a run** (§7.5): `run.close()` writes a closing record (`completed`); leaving `with run:` on an exception writes `aborted` with the error; `run.recover(close=True)` writes `recovered` (`closed_by: recovery`). The log refuses records after the close. Receipts now include the closing record.
+- **Checkpoints**: `checkpoint=` on `mactp.run` / `Run` gets a receipt of the log so far after every allowed consequential or irreversible call (written, not yet run) and at the close. With `record.checkpoint: required` in the standing mandate, consequential and irreversible calls are blocked with rule `unavailable` while a checkpoint is undelivered. Mandates read `record` (`omit`, `checkpoint`); merged across levels, the stricter wins.
+- **Log states**: `mactp verify-log` prints `log complete | open | broken` (`--receipt` takes a receipt or a checkpoint); `mactp.shared.record.log_state`, `verify_close`, `verify_checkpoint`.
+- **Fail closed**: if the decider raises, the call is blocked and recorded with rule `unavailable` (`Engine.refuse`); `run.call` raises `Blocked`. **`run.stop(reason)`** blocks every later call (rule `stopped`). Tested: the arguments that run are the arguments recorded (§5.3).
+- **Inline output cap**: outputs over `max_inline` characters (default 65,536) are left out with their digest kept; the record sets `redacted` and `omitted`. A standing mandate's `record.omit: [outcome_content]` keeps all outputs out.
+- **`mactp.run` saves `mandates.jsonl` and `keys.json`** beside the log; `mactp audit FOLDER` reads a `mactp.run` folder and reports the log state.
+- **OpenTelemetry in the 0.2 names**: `act_ai.authorization.{decision,basis,rule,resolution,resolved_by}`, `act_ai.authorization.check` events with `act_ai.check.*`, `act_ai.verifier.id`, `act_ai.handoff.target`, `act_ai.run.state`, `act_ai.action.outcome`; counters `act_ai.authorization.decisions` and `act_ai.check.results`; evaluation names `act_ai.check.{text,model,validation}`. `attributes_for` now reads 0.2 records (it read only 0.2-draft and 0.1); `check_events` added.
+- Unchanged for experiments: every `0.2-draft` engine record in the SDK and EXP-01-dyn tests is identical to before.
+- Tests: `tests/test_0_2_0.py` (16).
+
 ## 0.2.0a2 (Dec 2026), alpha
 
 Fixes to 0.2.0a1 found by running every documented scenario in a clean folder, and the run's receipt. No other new features; the rest of 0.2.0 is unchanged on the roadmap.

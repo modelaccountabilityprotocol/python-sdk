@@ -6,6 +6,7 @@
     integrations/  one adapter per host framework (agentdojo today).
     llm.py         provider-agnostic JSON completion used by the Verifier and the compiler.
     local.py       ``mactp.run(...)``: wires a Run to an in-process Engine in one call.
+    recorder.py    ``mactp.Recorder``: records without a mandate (the record-only profile, §1.2).
 
 Import rule: ``shared`` imports neither ``server`` nor ``client``; ``server`` never
 imports ``client``. The package boundary is the trust boundary.
@@ -13,7 +14,7 @@ imports ``client``. The package boundary is the trust boundary.
 
 __version__ = "0.2.0a2"
 
-__all__ = ["Blocked", "Call", "Run", "run"]
+__all__ = ["Blocked", "Call", "Recorder", "Run", "run"]
 
 
 def __getattr__(name: str):
@@ -21,6 +22,9 @@ def __getattr__(name: str):
     if name == "run":
         from .local import run
         return run
+    if name in ("Recorder", "Recorded"):
+        from . import recorder as _rec
+        return getattr(_rec, name)
     if name in ("Run", "Call", "Blocked"):
         from .client import run as _r
         return getattr(_r, name)

@@ -38,5 +38,12 @@
   "attr-refutes-with-contribution.json": "MAP-ATTR-ALLOC",
   "attr-weights-mismatch.json": "MAP-ATTR-WEIGHTS",
   "attr-edge-no-segment.json": "MAP-ATTR-REF",
-  "attr-schema.json": "MAP-EXTENSION"
+  "attr-schema.json": "MAP-EXTENSION",
+  "arg-value-hash.json": "MAP-ARG-HASH",
+  "profile-no-tier.json": "MAP-PROFILE",
+  "policy-and-mandate.json": "MAP-ACTION-MANDATE",
+  "handoff-not-last.json": "MAP-HANDOFF",
+  "handoff-roles-verifier.json": "MAP-SCHEMA",
+  "close-with-outcomes.json": "MAP-CLOSE",
+  "attestation-reserved.json": "MAP-SCHEMA"
 }

@@ -221,7 +221,8 @@
             "type": "number"
           },
           "unit": {
-            "type": "string"
+            "type": "string",
+            "description": "A unit for summed values (e.g. EUR), or \"distinct\": count distinct values of `arg` instead of summing (§8.5)."
           },
           "cites": {
             "type": "array",
@@ -232,7 +233,7 @@
         },
         "additionalProperties": false
       },
-      "description": "Caps across calls in the run: the sum of `arg` over allowed calls to `tools` must not exceed `max` (§8.5)."
+      "description": "Caps across calls in the run: the sum of `arg` over allowed calls to `tools` must not exceed `max`, or with unit \"distinct\" the number of distinct values (§8.5)."
     },
     "budgeted": {
       "type": "array",
@@ -255,10 +256,17 @@
               "claim_text"
             ]
           }
+        },
+        "checkpoint": {
+          "enum": [
+            "best_effort",
+            "required"
+          ],
+          "description": "Delivery of checkpoints (§7.5). required: consequential and irreversible calls are blocked (rule unavailable) while delivery fails."
         }
       },
       "additionalProperties": false,
-      "description": "Standing mandates: fields the recorder must never write inline (§4.6). Only tightens the recorder's policy."
+      "description": "Standing mandates: fields the recorder must never write inline (§4.6), and checkpoint delivery (§7.5). Only tightens the recorder's policy."
     }
   },
   "$defs": {
