@@ -17,5 +17,7 @@
   "handoff-wider-mandate.jsonl": "MAP-HANDOFF",
   "close-heads-mismatch.jsonl": "MAP-CLOSE",
   "close-not-last.jsonl": "MAP-CLOSE",
-  "retry-uncertain-no-ask.jsonl": "MAP-RETRY"
+  "retry-uncertain-no-ask.jsonl": "MAP-RETRY",
+  "verifier-not-named.jsonl": "MAP-VERIFIER",
+  "verifier-not-independent.jsonl": "MAP-VERIFIER"
 }

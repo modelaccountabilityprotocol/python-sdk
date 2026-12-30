@@ -76,6 +76,7 @@ def run(
     min_level: dict[str, int] | None = None,
     receipt: Any = None,
     checkpoint: Any = None,
+    roles: Any = None,
 ) -> Run:
     """A started ``Run`` for ``request`` under ``mandate``.
 
@@ -95,6 +96,9 @@ def run(
     block): hand it to the principal or a witness, someone other than the log's writer (§7.4).
     ``checkpoint``: called with a receipt of the log so far after every allowed consequential or irreversible call
     (§7.5); required delivery is set by the standing mandate (``record.checkpoint: required``).
+    ``roles``: a ``RoleMap``: the agent this run is for (its id, role and model) and the Verifier that checks it
+    (written as ``authorization.by``). Without one, the run's agent is ``agent_id`` holding Accountable and
+    Responsible together, and no Verifier is named.
     """
     m = _mandate(mandate)
     st = _mandate(standing) if standing is not None else (m if m.kind == "standing" else None)
@@ -111,6 +115,14 @@ def run(
         raise ValueError("nothing authenticates the mandate: pass key= (to sign it) or pubkey= (if it is signed)")
     if not verify(m, pubkey):
         raise ValueError("the mandate's signature does not verify with this key")
+    agent_role, embodiment, verifier_by = "accountable", "agent", None
+    if roles is not None:
+        roles.check_mandate(m)
+        who = roles.responsible
+        agent_id, agent_role, embodiment = who.agent_id, who.record_role, who.embodiment
+        verifier_by = roles.verifier_by
+        if doer_model == "unknown" and who.model:
+            doer_model = who.model
     engine = Engine(
         standing=st,
         gate=Gate(),
@@ -122,12 +134,15 @@ def run(
         log=RecordLog(log) if isinstance(log, (str, Path)) else log,
         doer_model=doer_model,
         agent_id=agent_id,
+        agent_role=agent_role,
+        embodiment=embodiment,
+        verifier_by=verifier_by,
         run_id=run_id,
         min_level=min_level,
     )
     if isinstance(log, (str, Path)):
         _save_audit_files(Path(log).parent, request, st, m, pubkey)
-    return Run(engine, receipt=receipt, checkpoint=checkpoint).start(request, m, run_id=run_id)
+    return Run(engine, receipt=receipt, checkpoint=checkpoint, roles=roles).start(request, m, run_id=run_id)
 
 
 def _save_audit_files(folder: Path, request: str, standing: Mandate, mandate: Mandate, pubkey: bytes) -> None:

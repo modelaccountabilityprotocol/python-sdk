@@ -14,7 +14,7 @@ imports ``client``. The package boundary is the trust boundary.
 
 __version__ = "0.2.0a2"
 
-__all__ = ["Blocked", "Call", "Recorder", "Run", "run"]
+__all__ = ["AgentRef", "Blocked", "Call", "Recorder", "RoleMap", "Run", "run"]
 
 
 def __getattr__(name: str):
@@ -22,6 +22,9 @@ def __getattr__(name: str):
     if name == "run":
         from .local import run
         return run
+    if name in ("AgentRef", "RoleMap"):
+        from .shared import roles as _roles
+        return getattr(_roles, name)
     if name in ("Recorder", "Recorded"):
         from . import recorder as _rec
         return getattr(_rec, name)

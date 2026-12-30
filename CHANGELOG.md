@@ -2,7 +2,11 @@
 
 ## 0.2.0 (unreleased, on `dev`)
 
-Against map at the 0.2 release candidate (`feat/0.2-freeze`, `13f4ac3`; schemas and fixtures re-pinned).
+Against map at the 0.2 release candidate (`feat/0.2-freeze`, `13f4ac3`, then `ff4d2d3` on Dec 29; schemas and fixtures re-pinned).
+
+- **Roles and agents** (Dec 29; spec §3.2, §8.2, §10.5): `mactp.AgentRef` (one agent: `roles` `AR` by default, `A` or `R`; `embodiment`; `model`; an optional implementation) and `mactp.RoleMap` (the run's role matrix: the Accountable party is always present, Responsible defaults to it, the Verifier is its own entry). `mactp.run(..., roles=RoleMap(...))` writes the agent's id and role and the Verifier as `authorization.by` (`{verifier_id, embodiment}`). The role interfaces `Accountable`, `Principal` and `Verifier` (= `Decider`) in `mactp.shared.roles`.
+- **Default role `accountable`** for `mactp.run` and `Recorder` (the experiments' `Engine` keeps `responsible`; their `0.2-draft` records are unchanged).
+- **Independent Verifier per tier:** mandates read `verifier` (the Verifier they name; `mactp.run` refuses a `RoleMap` with another) and `verify` (`{tier: independent}`); a call of a listed tier is blocked with rule `verifier` unless the Verifier runs outside the agent's process, is not one of the run's agents and checks with a model from another provider (the declared model and the one the decider actually uses). Tests: `tests/test_roles.py`.
 
 - **Record-only profile** (spec §1.2): `mactp.Recorder` writes calls and outcomes without a mandate, with hash chains, a closing record and a receipt; with `policy_ref` it also records an external policy's decisions (`decision=`, `rule=`). Several agents in one log (`agent=`). One log is one profile.
 - **The end of a run** (§7.5): `run.close()` writes a closing record (`completed`); leaving `with run:` on an exception writes `aborted` with the error; `run.recover(close=True)` writes `recovered` (`closed_by: recovery`). The log refuses records after the close. Receipts now include the closing record.

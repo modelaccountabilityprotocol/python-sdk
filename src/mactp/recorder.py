@@ -65,7 +65,7 @@ class Recorded:
 
 class Recorder:
     def __init__(self, log: RecordLog | str | Path, *, run_id: str | None = None, agent_id: str = "agent",
-                 role: str = "responsible", embodiment: str = "agent", model: str | None = None,
+                 role: str = "accountable", embodiment: str = "agent", model: str | None = None,
                  policy_ref: dict[str, Any] | None = None, enforcement_point: str = "gateway",
                  include_args: bool = True, max_inline: int | None = 65536,
                  receipt: Callable[[dict[str, Any]], Any] | None = None):

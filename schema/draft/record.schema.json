@@ -911,6 +911,10 @@
             },
             "reason": {
               "type": "string"
+            },
+            "amendment_ref": {
+              "type": "string",
+              "description": "The amendment an answer for the rest of the run created (§10.3)."
             }
           }
         },
@@ -932,6 +936,14 @@
             "verifier_id": {
               "type": "string",
               "minLength": 1
+            },
+            "embodiment": {
+              "enum": [
+                "role",
+                "agent",
+                "service"
+              ],
+              "description": "How the Verifier ran: role = a model call inside the checked agent's process; agent; service (§5.3)."
             }
           }
         },
@@ -1280,6 +1292,20 @@
         },
         "reason": {
           "type": "string"
+        },
+        "by": {
+          "type": "object",
+          "required": [
+            "verifier_id"
+          ],
+          "properties": {
+            "verifier_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false,
+          "description": "The Verifier that ran this check when it is not authorization.by's (a parent Verifier, §10.5)."
         }
       }
     }

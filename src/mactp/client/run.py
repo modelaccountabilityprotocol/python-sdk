@@ -109,7 +109,8 @@ def _allowed(action: dict[str, Any]) -> bool:
 
 class Run:
     def __init__(self, decider: Decider, *, receipt: Callable[[dict[str, Any]], Any] | None = None,
-                 checkpoint: Callable[[dict[str, Any]], Any] | None = None, max_inline: int | None = 65536):
+                 checkpoint: Callable[[dict[str, Any]], Any] | None = None, max_inline: int | None = 65536,
+                 roles: Any = None):
         """``receipt``: called with the run's receipt when it is closed, to hand it to someone other than the
         log's writer (the principal, a witness). Best effort: if it raises, ``close()`` warns and still returns
         the receipt, which can always be computed again from the log.
@@ -125,7 +126,8 @@ class Run:
         self.on_receipt = receipt
         self.receipt: dict[str, Any] | None = None  # set by close()
         self.on_checkpoint = checkpoint
-        self.max_inline = max_inline  # outputs longer than this (JSON characters) are left out, digest kept (§4.6)
+        self.max_inline = max_inline
+        self.roles = roles  # a RoleMap, when given: who this run's agent is and which Verifier checks it  # outputs longer than this (JSON characters) are left out, digest kept (§4.6)
         self.checkpoint_pending = False  # a checkpoint could not be delivered yet
         self.stopped: str | None = None  # the reason, once stop() was called
 
@@ -198,6 +200,9 @@ class Run:
         tier = self._tier(tool)
         if self.stopped is not None:
             return self._refuse(tool, args, "stopped", f"the run was stopped: {self.stopped}", tool_call_id)
+        need = self._verify_needed(tier)
+        if need:
+            return self._refuse(tool, args, "verifier", f"this {tier} call needs an independent Verifier: {need}", tool_call_id)
         if self.checkpoint_pending and self._required() and tier in SEVERE and not self._deliver_checkpoint():
             return self._refuse(tool, args, "unavailable",
                                 "a required checkpoint could not be delivered (record.checkpoint: required)", tool_call_id)
@@ -223,6 +228,23 @@ class Run:
     def _tier(self, tool: str) -> str:
         policy = self.mandate or getattr(self.decider, "standing", None)
         return policy.tier_of(tool) if policy is not None else "consequential"
+
+    def _verify_needed(self, tier: str) -> str:
+        """Spec §8.2 `verify`: why this tier's Verifier is not independent enough (empty when it is, or not required)."""
+        ms = [self.mandate, getattr(self.decider, "standing", None)]
+        if not any(m is not None and (getattr(m, "verify", None) or {}).get(tier) == "independent" for m in ms):
+            return ""
+        if self.roles is None:
+            return "no Verifier is named (pass roles=RoleMap(..., verifier=AgentRef(...)))"
+        why = self.roles.independence()
+        used = getattr(getattr(self.decider, "verifier", None), "model", None)  # the model that actually checks
+        if used is not None and not isinstance(used, str) and getattr(used, "provider", None):
+            used = f"{used.provider}:{getattr(used, 'model', '')}"  # a ModelSpec
+        agent_model = self.roles.responsible.model or getattr(self.decider, "doer_model", None)
+        if isinstance(used, str) and ":" in used and agent_model and ":" in agent_model \
+                and used.split(":", 1)[0] == agent_model.split(":", 1)[0] and not any("provider" in w for w in why):
+            why.append(f"the model that checks ({used}) is from the agent's provider")
+        return "; ".join(why)
 
     def _required(self) -> bool:
         ms = [self.mandate, getattr(self.decider, "standing", None)]

@@ -249,6 +249,8 @@ def _serialize_0_2(ev: ActionEvidence) -> dict[str, Any]:
         authorization["resolution"] = ev.resolution
     authorization["confidence"] = ev.confidence
     authorization["hard_zeros"] = ev.hard_zeros
+    if ev.verifier_by:
+        authorization["by"] = dict(ev.verifier_by)
     action: dict[str, Any] = {
         "action_id": aid, "kind": "tool", "tool": ev.tool, "tool_call_id": ev.tool_call_id, "tier": ev.tier,
         "args_hash": h02(ev.args), "arguments": arguments, "enforcement_point": ev.enforcement_point,

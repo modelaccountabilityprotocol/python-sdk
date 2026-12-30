@@ -143,6 +143,10 @@ class Mandate:
     # (``best_effort`` or ``required``: while a checkpoint cannot be delivered, consequential and irreversible
     # calls are blocked with rule ``unavailable``). Standing mandates.
     record: dict[str, Any] = field(default_factory=dict)
+    # Verifiers (spec §8.2, Dec 29): `verifier` names the Verifier for calls under this mandate ("inherit" or
+    # {verifier_id, embodiment}); `verify` lists tiers that need an independent Verifier ({tier: "independent"}).
+    verifier: Any = None
+    verify: dict[str, str] = field(default_factory=dict)
 
     @property
     def checkpoint_required(self) -> bool:
@@ -181,6 +185,10 @@ class Mandate:
             del d["budgeted"]
         if self.record:
             d["record"] = dict(self.record)
+        if self.verifier is not None:
+            d["verifier"] = self.verifier
+        if self.verify:
+            d["verify"] = dict(self.verify)
         if include_signature and self.signature:
             d["signature"] = self.signature
         return d
@@ -209,6 +217,8 @@ class Mandate:
             level=d.get("level") or "",
             layers=list(d.get("layers") or []),
             record=dict(d.get("record") or {}),
+            verifier=d.get("verifier"),
+            verify=dict(d.get("verify") or {}),
             parent_ref=d.get("parent_ref"),
             signature=d.get("signature"),
         )
@@ -390,6 +400,7 @@ def merge_standing(levels: list[Mandate]) -> Mandate:
         # more budgeted tools is narrower: union of the levels that set a list; None only if none does
         budgeted=None if all(m.budgeted is None for m in levels) else union_opt(levels),
         record=_merge_record(levels),
+        verify={k: v for m in levels for k, v in (m.verify or {}).items()},
         level=lowest.level,
         layers=[{"id": m.id, "level": m.level or "unspecified", "ref": m.ref} for m in levels],
     )
@@ -422,6 +433,8 @@ def effective(standing: Mandate, task: Mandate) -> Mandate:
         ask=standing.ask,
         budgeted=standing.budgeted,
         record=dict(standing.record),
+        verify=dict(standing.verify),
+        verifier=task.verifier if task.verifier is not None else standing.verifier,
         level="task",
         layers=standing.layers,
         parent_ref=standing.ref,

@@ -70,6 +70,7 @@ class ActionEvidence:
     run_id: str | None = None
     agent_id: str = "assistant"
     embodiment: str = "agent"
+    verifier_by: dict[str, Any] | None = None  # authorization.by: {verifier_id, embodiment} (0.2, Dec 29)
     step_id: str | None = None
     issued_at: str | None = None  # RFC 3339 UTC
     critical: list[str] | None = None  # names of the critical arguments of this call

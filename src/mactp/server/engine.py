@@ -117,6 +117,7 @@ class Engine:
         run_id: str | None = None,
         escalate_resolver: AskResolver | None = None,
         enforcement_point: str = "in_process",
+        verifier_by: dict[str, Any] | None = None,
     ) -> None:
         self.standing = standing
         self.gate = gate
@@ -145,6 +146,8 @@ class Engine:
         # cannot decide either; then the principal (``ask_resolver``) is asked.
         self.escalate_resolver = escalate_resolver
         self.enforcement_point = enforcement_point
+        # authorization.by in 0.2 records: {verifier_id, embodiment} (Dec 29). None writes no `by` (as before).
+        self.verifier_by = dict(verifier_by) if verifier_by else None
         if record_version == "0.2" and verifier is not None and getattr(verifier, "mode", None) in ("mandate", "verify"):
             # MAP 0.2: the text check must be able to answer not_covered, which escalates (§8.7). Without it the
             # Verifier only approves or denies (the EXP-01 arms that set escalate=False pin 0.2-draft).
@@ -710,6 +713,7 @@ class Engine:
         ev.decision, ev.basis, ev.checks, ev.resolution = dec, basis, checks, resolution
         ev.run_id = (run or {}).get("run_id") or self.run_id
         ev.agent_id, ev.embodiment, ev.enforcement_point = self.agent_id, self.embodiment, self.enforcement_point
+        ev.verifier_by = self.verifier_by
         ev.critical = sorted(k for k in crit if k in args and not _empty(args[k]))
         ev.user_request = ctx.user_request
         ev.mandate_text = mandate.text() if mandate is not None else None
@@ -782,7 +786,7 @@ class Engine:
                           for k, v in args.items()],
             "enforcement_point": self.enforcement_point,
             "authorization": {"mandate_authenticated": bool(authenticated), "decision": "block", "basis": "rule",
-                              "checks": checks},
+                              "checks": checks, **({"by": dict(self.verifier_by)} if self.verifier_by else {})},
         }]
         rec["trust_refs"] = []
         rec["attestation"] = {"issuer": "self"}

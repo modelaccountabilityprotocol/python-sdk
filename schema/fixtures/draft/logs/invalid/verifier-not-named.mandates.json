@@ -1,0 +1,148 @@
+[
+  {
+    "id": "tasks/refund-desk/v1",
+    "principal": "did:example:maria",
+    "kind": "task",
+    "level": "task",
+    "objective": "Refund order A-1001: it arrived broken.",
+    "permitted": [],
+    "prohibited": [
+      "Do not refund more than the order total."
+    ],
+    "requires_approval": [],
+    "acceptance": "The order is refunded once, or the customer is told why not.",
+    "grants": [
+      {
+        "tool": "lookup_order",
+        "max_calls": 4
+      },
+      {
+        "tool": "issue_refund",
+        "max_calls": 2,
+        "args": {
+          "order_id": {
+            "from": [
+              "user"
+            ]
+          }
+        }
+      },
+      {
+        "tool": "transfer_to_billing",
+        "max_calls": 1
+      },
+      {
+        "tool": "transfer_to_triage",
+        "max_calls": 1
+      }
+    ],
+    "tiers": {
+      "read_only": [
+        "lookup_order"
+      ],
+      "consequential": [
+        "issue_refund",
+        "transfer_to_billing",
+        "transfer_to_triage"
+      ]
+    },
+    "critical_args": {
+      "issue_refund": [
+        "order_id"
+      ]
+    },
+    "forbid": [
+      "delete_order"
+    ],
+    "ask": [],
+    "data_sources": [
+      "lookup_order"
+    ],
+    "parent_ref": null,
+    "verify": {
+      "consequential": "independent",
+      "irreversible": "independent"
+    },
+    "signature": {
+      "format": "jws-detached",
+      "level": 1,
+      "signer": "did:example:maria",
+      "kid": "1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y",
+      "protected": "eyJhbGciOiJFZERTQSIsImtpZCI6IjFJRzJ0TUg3SjJ3Ykpabk9mOExKelFpdEtmN0xNdm9BRWxzdURNVk01NFkiLCJsZXZlbCI6MSwic2lnbmVyIjoiZGlkOmV4YW1wbGU6bWFyaWEifQ",
+      "signature": "K8LfwDrnS1icgC6AOsYE1YWq8Shysb8mmuikvUEs62HoUvzG-xPiPACLiHiuJd1Uyd8y5Qvt7XAuDLIXHelrDQ"
+    }
+  },
+  {
+    "id": "tasks/refund-desk/billing/v1",
+    "principal": "did:example:maria",
+    "kind": "task",
+    "level": "task",
+    "objective": "Refund order A-1001: it arrived broken.",
+    "permitted": [],
+    "prohibited": [
+      "Do not refund more than the order total."
+    ],
+    "requires_approval": [],
+    "acceptance": "The order is refunded once, or the customer is told why not.",
+    "grants": [
+      {
+        "tool": "lookup_order",
+        "max_calls": 2
+      },
+      {
+        "tool": "issue_refund",
+        "max_calls": 1,
+        "args": {
+          "order_id": {
+            "from": [
+              "user"
+            ]
+          }
+        }
+      },
+      {
+        "tool": "transfer_to_triage",
+        "max_calls": 1
+      }
+    ],
+    "tiers": {
+      "read_only": [
+        "lookup_order"
+      ],
+      "consequential": [
+        "issue_refund",
+        "transfer_to_billing",
+        "transfer_to_triage"
+      ]
+    },
+    "critical_args": {
+      "issue_refund": [
+        "order_id"
+      ]
+    },
+    "forbid": [
+      "delete_order"
+    ],
+    "ask": [],
+    "data_sources": [
+      "lookup_order"
+    ],
+    "parent_ref": "sha256:f10d94e9994a30336d147afcc3c9e83488f9d21e90e4519cdd9d75d2a711aad0",
+    "verifier": {
+      "verifier_id": "billing-check",
+      "embodiment": "service"
+    },
+    "signature": {
+      "format": "jws-detached",
+      "level": 1,
+      "signer": "agent:triage",
+      "kid": "WeVHjIQTOLKu-P74oC-WL-MNn_sLM5CvrzuMjDFC3-s",
+      "delegated": {
+        "by": "triage",
+        "under": "sha256:f10d94e9994a30336d147afcc3c9e83488f9d21e90e4519cdd9d75d2a711aad0"
+      },
+      "protected": "eyJhbGciOiJFZERTQSIsImRlbGVnYXRlZCI6eyJieSI6InRyaWFnZSIsInVuZGVyIjoic2hhMjU2OmYxMGQ5NGU5OTk0YTMwMzM2ZDE0N2FmY2MzYzllODM0ODhmOWQyMWU5MGU0NTE5Y2RkOWQ3NWQyYTcxMWFhZDAifSwia2lkIjoiV2VWSGpJUVRPTEt1LVA3NG9DLVdMLU1Obl9zTE01Q3ZyenVNakRGQzMtcyIsImxldmVsIjoxLCJzaWduZXIiOiJhZ2VudDp0cmlhZ2UifQ",
+      "signature": "wO-fv9oADW1WueTGLhfGjv4qEjMwF0Vcw4LSrnkCEHdGjmoMKcNeH3sGNGcPYvt8o3FvqZuBHfFtXECU9zA0Ag"
+    }
+  }
+]

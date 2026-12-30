@@ -59,6 +59,20 @@ Each call gets one decision, `allow`, `block`, `ask` or `escalate`, with the che
 
 Every decision is written before the call runs; every allowed call gets an outcome (`succeeded`, `failed`, `uncertain`, `not_run`). `run.recover()` marks calls left without one as `uncertain`, for example after a crash; a run reopened on the same log picks up its budgets, tool outputs and refusals from the records. A retry of an `uncertain` call (`retry_of=`) is put to you, since the first attempt may have taken effect, unless the grant sets `idempotent_retry` and the call carries an `idempotency_key`.
 
+## Roles and agents
+
+Every run has an **Accountable** party; by default the agent you run holds Accountable and Responsible together.
+Name the agents and the Verifier with a `RoleMap`, and the records say who acted and which Verifier decided:
+
+```python
+roles = mactp.RoleMap(mactp.AgentRef("assistant", model="openai:gpt-4.1"),
+                      verifier=mactp.AgentRef("check", embodiment="service", model="anthropic:claude-haiku-5-5"))
+run = mactp.run(request, mandate="MANDATE.md", key="principal.pem", verifier="anthropic:claude-haiku-5-5", roles=roles)
+```
+
+A standing mandate can require an independent Verifier for risky tiers (`verify: {consequential: independent}`):
+then those calls are blocked unless the Verifier runs outside the agent's process and uses another provider.
+
 ## Recording without a mandate
 
 Gateways, observability tools and agent frameworks can write MAP records without adopting MANDATE.md: the

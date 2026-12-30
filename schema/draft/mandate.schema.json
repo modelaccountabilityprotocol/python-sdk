@@ -267,6 +267,49 @@
       },
       "additionalProperties": false,
       "description": "Standing mandates: fields the recorder must never write inline (§4.6), and checkpoint delivery (§7.5). Only tightens the recorder's policy."
+    },
+    "verifier": {
+      "description": "The Verifier for calls under this mandate (§8.2, §10.5). Set by whoever signs the mandate.",
+      "oneOf": [
+        {
+          "const": "inherit"
+        },
+        {
+          "type": "object",
+          "required": [
+            "verifier_id"
+          ],
+          "properties": {
+            "verifier_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "embodiment": {
+              "enum": [
+                "role",
+                "agent",
+                "service"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "verify": {
+      "description": "Standing mandates: tiers whose calls need an independent Verifier (§8.2).",
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "read_only",
+          "reversible",
+          "consequential",
+          "irreversible"
+        ]
+      },
+      "additionalProperties": {
+        "const": "independent"
+      }
     }
   },
   "$defs": {
