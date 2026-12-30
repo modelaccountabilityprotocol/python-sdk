@@ -46,5 +46,7 @@
   "handoff-roles-verifier.json": "MAP-SCHEMA",
   "close-with-outcomes.json": "MAP-CLOSE",
   "attestation-reserved.json": "MAP-SCHEMA",
-  "decision-last-check-not-covered.json": "MAP-DECISION"
+  "decision-last-check-not-covered.json": "MAP-DECISION",
+  "approval-expires-before-given.json": "MAP-APPROVAL",
+  "approval-signed-no-expiry.json": "MAP-SCHEMA"
 }

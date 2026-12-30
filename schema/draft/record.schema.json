@@ -824,7 +824,8 @@
             "in_process",
             "hook",
             "gateway",
-            "proxy"
+            "proxy",
+            "service"
           ]
         },
         "retry_of": {
@@ -915,7 +916,49 @@
             "amendment_ref": {
               "type": "string",
               "description": "The amendment an answer for the rest of the run created (§10.3)."
+            },
+            "expires": {
+              "$ref": "#/$defs/time",
+              "description": "When a signed approval stops being valid (§5.3)."
+            },
+            "signature": {
+              "type": "object",
+              "required": [
+                "format",
+                "signer",
+                "kid",
+                "protected",
+                "signature"
+              ],
+              "properties": {
+                "format": {
+                  "const": "jws-detached"
+                },
+                "level": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3
+                },
+                "signer": {
+                  "type": "string"
+                },
+                "kid": {
+                  "type": "string"
+                },
+                "protected": {
+                  "type": "string"
+                },
+                "signature": {
+                  "type": "string"
+                }
+              },
+              "description": "Detached JWS over the approval payload (§5.3)."
             }
+          },
+          "dependentRequired": {
+            "signature": [
+              "expires"
+            ]
           }
         },
         "confidence": {
