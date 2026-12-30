@@ -148,12 +148,12 @@ mactp audit RUN_FOLDER                            # run folders: records, mandat
 | `mactp` | Entry points | `mactp.run(...)` (wires a run in one call), `mactp.Run`, `mactp.Blocked`, `mactp.Recorder` (record-only); `cli` (the `mactp` command); `audit` |
 | `mactp.shared` | The protocol. No model calls, no network | `mandate` (MANDATE.md, tiers, grants, standing and task layers, `effective()`), `signing` (detached JWS over JCS, ed25519, levels 0–3), `record` (0.2 and 0.2-draft serializers, `RecordLog` with one chain per agent, `verify_log`, outcome records), `context` (`RunContext`, `Observation`), `decider` (the `Decider` interface), `schema` (pinned MAP schemas), `ask`, `ulid`, `jcs` |
 | `mactp.server` | The checking side (the Verifier) | `gate` (the rule check), `verifier.llm` (the model-backed text check), `engine` (`Engine`: authenticate → rule check → text check → validation → ask or escalate → record) |
-| `mactp.client` | The checked side | `Run` (the client's handle on one accountable run; talks to any `Decider`), `compiler` (the Accountable role: request → task mandate before any tool output) |
-| `mactp.principal` | Who answers asks | `DenyAll`, `ApproveAll`, `SimulatedPrincipal` (stand-ins for experiments) |
-| `mactp.integrations` | One adapter per host | `agentdojo` (also AgentDyn; experiments), `content_telemetry` (export to Content Telemetry 1.0, `mactp-ct`) |
-| `mactp.llm` | Provider clients | JSON completion for the Verifier and the compiler; `ModelSpec.family` for the different-family rule |
+| `mactp.client` | The checked side | `Run` (the client's handle on one accountable run; talks to any `Decider`) |
+| `mactp.service` | The tool service's own check | `ServiceCheck` (spec §5.9), `to_meta` (MCP `_meta`, §15.3) |
+| `mactp.integrations` | One adapter per host, and the experiments' helpers | `agentdojo` (also AgentDyn), `content_telemetry` (export to Content Telemetry 1.0, `mactp-ct`), `experiments` (model-written task mandates, the task contract, `DenyAll` / `ApproveAll` / `SimulatedPrincipal`; not API) |
+| `mactp.llm` | Model clients | JSON completion for the Verifier; `ModelSpec(..., complete=fn)` for any model; `ModelSpec.family` for the different-family rule |
 
-Import rule (role separation): `shared` imports no role; `server` imports neither `client` nor `principal`; `client` and `principal` import neither `server` nor each other. The package boundary is the trust boundary (tested in `tests/test_core.py`).
+Import rule (role separation): `shared` imports no role; `server` never imports `client`; `client` never imports `server`. The package boundary is the trust boundary (tested in `tests/test_core.py`).
 
 OpenTelemetry (`pip install 'mactp[otel]'`, `Engine(otel=True)` or `mactp.otel.annotate_span`) annotates spans with the MAP 0.2 names: `act_ai.authorization.*` for the decision and one `act_ai.authorization.check` event per check (map `otel/README.md` maps the earlier `act_ai.gate.*` and `act_ai.verifier.*`; `tools/rename_otel_attributes.py` there rewrites stored traces).
 

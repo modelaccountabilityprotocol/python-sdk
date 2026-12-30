@@ -26,9 +26,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..llm import ModelSpec, complete_json
-from ..shared.mandate import Mandate, effective
-from ..shared.signing import sign
+from ...llm import ModelSpec, complete_json
+from ...shared.mandate import Mandate, effective
+from ...shared.signing import sign
 from .compiler import _FROM_RULES, relax_grants
 
 CONTRACT_SCHEMA = """{

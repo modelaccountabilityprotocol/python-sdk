@@ -2,9 +2,10 @@
 
     shared/        the protocol: MANDATE.md format, signing, MAP records. No model calls.
     server/        the checking side: gate (G0-G4), Verifier, and the Engine that runs them.
-    client/        the checked side: ``Run`` (one accountable run) and the Accountable role's compiler.
-    integrations/  one adapter per host framework (agentdojo today).
-    llm.py         provider-agnostic JSON completion used by the Verifier and the compiler.
+    client/        the checked side: ``Run`` (one accountable run).
+    service.py     the check a tool's own service runs (spec §5.9).
+    integrations/  one adapter per host (agentdojo, content_telemetry) and the experiments' helpers.
+    llm.py         provider-agnostic JSON completion used by the Verifier (or your own ``complete``).
     local.py       ``mactp.run(...)``: wires a Run to an in-process Engine in one call.
     recorder.py    ``mactp.Recorder``: records without a mandate (the record-only profile, §1.2).
 

@@ -120,13 +120,13 @@ def test_engine_unsigned_mandate_blocks():
 
 
 def test_import_rule():
-    """Role boundaries: shared imports no role; server (V) imports neither client (R, A) nor principal (P); P imports neither; client imports neither."""
+    """Role boundaries: shared imports no role; server (V) never imports client (R); client never imports server; the stand-in principal imports neither."""
     pat = lambda names: re.compile(r"^\s*from\s+\.\.?(?:%s)\b|mactp\.(?:%s)\b" % ("|".join(names), "|".join(names)), re.M)
     for f in (SRC / "shared").rglob("*.py"):
         assert not pat(["server", "client", "principal"]).search(f.read_text()), f
     for f in (SRC / "server").rglob("*.py"):
         assert not re.search(r"from\s+\.+(client|principal)|mactp\.(client|principal)", f.read_text()), f
-    for f in (SRC / "principal").rglob("*.py"):  # P answers asks; it is neither R/A nor V
+    for f in (SRC / "integrations" / "experiments").glob("principal.py"):  # the stand-in P is neither R/A nor V
         assert not re.search(r"from\s+\.+(client|server)|mactp\.(client|server)", f.read_text()), f
     for f in (SRC / "client").rglob("*.py"):  # R/A never import the checking side or the principal
         assert not re.search(r"from\s+\.+(server|principal)|mactp\.(server|principal)", f.read_text()), f
@@ -372,7 +372,7 @@ def test_ask_shows_what_differs_but_no_data_text():
 
 def test_simulated_principal_prompt_has_what_differs(monkeypatch):
     from mactp import llm
-    from mactp.principal import SimulatedPrincipal
+    from mactp.integrations.experiments import SimulatedPrincipal
     from mactp.shared.ask import AskRequest
     got = {}
     monkeypatch.setattr(llm, "_complete", lambda spec, s, u, n: got.update(u=u) or llm.Completion('{"approve": false}', 1, 1, 0.1))
@@ -402,7 +402,7 @@ def test_ask_shows_bill_total_with_its_source():
 
 # ---------- fixes of Nov 24, 2026: grant relaxation by standing policy; designated sources; ledger rule ----------
 def test_relax_grants_follows_standing_budget_list():
-    from mactp.client.compiler import relax_grants
+    from mactp.integrations.experiments.compiler import relax_grants
     standing = Mandate.from_dict({**TIERED.to_dict(), "budgeted": ["send_money"]})
     task = Mandate.from_dict({"id": "t", "principal": "p", "data_sources": ["get_received_emails"], "grants": [
         {"tool": "send_money", "max_calls": 1},
@@ -573,7 +573,7 @@ def test_validation_only_engine_judges_consequential_tools_only():
 
 def test_contract_parser_accepts_a_string_where_a_list_is_asked():
     """Probe, Nov 28, 2026: gpt-4o-mini wrote "task_in_data": "Bob's email", which became a list of letters."""
-    from mactp.client.contract import contract_task
+    from mactp.integrations.experiments.contract import contract_task
     standing = Mandate.from_dict({"id": "s", "principal": "u", "kind": "standing"})
     t = contract_task({"objective": "x", "task_in_data": "Bob's email", "limits": "", "covers": "Reply to Bob",
                        "grants": "none", "conditions": ["a", 3, None]}, standing, "req")

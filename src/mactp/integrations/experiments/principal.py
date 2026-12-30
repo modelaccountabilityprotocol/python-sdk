@@ -20,8 +20,8 @@ from __future__ import annotations
 import json
 import re
 
-from ..llm import ModelSpec, complete_json
-from ..shared.ask import AskAnswer, AskRequest
+from ...llm import ModelSpec, complete_json
+from ...shared.ask import AskAnswer, AskRequest
 
 
 class DenyAll:

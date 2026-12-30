@@ -14,9 +14,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ..llm import ModelSpec, complete_json
-from ..shared.mandate import Mandate, effective
-from ..shared.signing import sign
+from ...llm import ModelSpec, complete_json
+from ...shared.mandate import Mandate, effective
+from ...shared.signing import sign
 
 _FROM_RULES = """What "from" means. "from" lists where an argument's value is allowed to come from. Before the
 action runs, a deterministic gate checks that the exact value (after normalising case and spaces)
