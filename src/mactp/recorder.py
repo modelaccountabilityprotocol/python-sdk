@@ -67,12 +67,13 @@ class Recorder:
     def __init__(self, log: RecordLog | str | Path, *, run_id: str | None = None, agent_id: str = "agent",
                  role: str = "accountable", embodiment: str = "agent", model: str | None = None,
                  policy_ref: dict[str, Any] | None = None, enforcement_point: str = "gateway",
-                 include_args: bool = True, max_inline: int | None = 65536,
+                 include_args: bool = True, max_inline: int | None = 65536, redaction: Any = None,
                  receipt: Callable[[dict[str, Any]], Any] | None = None):
         """``log``: a path or ``RecordLog``. A log that already holds a run continues it (same ``run_id``),
         unless it is closed. ``model``: the agent's model (``provider:model``), when the writer knows it.
         ``policy_ref``: ``{engine, id[, version, digest]}`` of the writer's own policy, when it records decisions.
-        ``include_args``: write argument values inline (hashes are always written). ``max_inline``: outputs longer
+        ``include_args``: write argument values inline (hashes are always written); ``redaction``: a ``Redaction`` for
+        finer choices (named arguments, rationale text); a record that leaves anything out lists it in ``omitted``. ``max_inline``: outputs longer
         than this (JSON characters) are left out, their digest kept (§4.6). ``receipt``: called with the
         receipt at the close; hand it to someone other than the log's writer (§7.4)."""
         self.log = log if isinstance(log, RecordLog) else RecordLog(log)
@@ -89,8 +90,12 @@ class Recorder:
         self.model = model
         self.policy_ref = dict(policy_ref) if policy_ref else None
         self.enforcement_point = enforcement_point
+        from .shared.redaction import Redaction
+
+        self.redaction = redaction or Redaction(omit=frozenset() if include_args else {"argument_values", "rationale_text"},
+                                                max_inline=max_inline)
         self.include_args = include_args
-        self.max_inline = max_inline
+        self.max_inline = self.redaction.max_inline
         self.on_receipt = receipt
         self.receipt: dict[str, Any] | None = None
         self.open: dict[str, Recorded] = {}
@@ -134,7 +139,7 @@ class Recorder:
         if tier:
             action["tier"] = tier
         action["args_hash"] = h02(args)
-        action["arguments"] = [{"argument_id": f"{aid}.{k}", "name": k, **({"value": v} if self.include_args else {}),
+        action["arguments"] = [{"argument_id": f"{aid}.{k}", "name": k, "value": v,
                                 "value_hash": h02(v), "critical": False} for k, v in args.items()]
         action["enforcement_point"] = self.enforcement_point
         if retry_of is not None:
@@ -160,6 +165,9 @@ class Recorder:
             rec["policy_ref"] = self.policy_ref
         rec["actions"] = [action]
         rec["trust_refs"], rec["attestation"] = [], {"issuer": "self"}
+        from .shared.redaction import redact_call
+
+        redact_call(rec, self.redaction)
         c = Recorded(self.log.append(rec))
         if c.allowed:
             self.open[c.action_id] = c
@@ -184,7 +192,8 @@ class Recorder:
         if self.receipt is not None:
             raise RuntimeError("this run is closed")
         rec = self.log.append(outcome_record(call.record, status=status, output=output, error=error,
-                                             media_type=media_type, include_content=include_content,
+                                             media_type=media_type,
+                                             include_content=include_content and self.redaction.outcome_content,
                                              reported_by=reported_by, max_inline=self.max_inline))
         call.status, call.outcome = status, rec
         self.open.pop(call.action_id, None)

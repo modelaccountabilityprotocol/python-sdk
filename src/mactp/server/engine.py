@@ -39,6 +39,7 @@ from ..shared.mandate import Mandate
 from ..shared.evidence import evidence as collect_evidence
 from ..shared.record import MAP_VERSION, SERIALIZERS, RecordLog, h02, model_block, outcome_record, serialize, utc_now
 from ..shared.ulid import new_ulid
+from ..shared.redaction import Redaction, redact_call
 from ..shared.signing import signature_info, verify
 from ..shared.ask import PENDING, AskAnswer, AskRequest, AskResolver
 import json
@@ -120,8 +121,10 @@ class Engine:
         escalate_resolver: AskResolver | None = None,
         enforcement_point: str = "in_process",
         verifier_by: dict[str, Any] | None = None,
+        redaction: Redaction | None = None,
     ) -> None:
         self.standing = standing
+        self.redaction = redaction or Redaction()  # MAP 0.2 §4.6: what records write inline; mandates only tighten it
         self.gate = gate
         self.verifier = verifier
         self.validator = validator
@@ -642,6 +645,12 @@ class Engine:
             if retry_status not in ("uncertain", "failed"):
                 raise ValueError(f"retry_of names call {retry_of.get('action_id')!r}, whose outcome is "
                                  f"{retry_status or 'not written'}; a retry must name an uncertain or failed call (§5.6)")
+        feats = (mandate or self.standing).unsupported(tool) + (self.standing.unsupported(tool) if mandate else [])
+        if feats:  # §11.2: must-understand; a feature this SDK cannot apply blocks the call, it is never ignored
+            feats = list(dict.fromkeys(feats))
+            return self.refuse(tool, args, mandate=mandate, rule="G6",
+                               reason=f"the mandate uses features this SDK does not support: {', '.join(feats)}",
+                               tool_call_id=tool_call_id, run=run)
         over = self._limit_broken(tool, args, mandate or self.standing, skip=(retry_of or {}).get("action_id"))
         if over:
             return self.refuse(tool, args, mandate=mandate, rule="G2", reason=over, tool_call_id=tool_call_id, run=run)
@@ -808,6 +817,7 @@ class Engine:
                     + ("executed" + (f" ({resolution['resolved_by']} approved)" if resolution else "") if allow
                        else f"refused by {by}: {reason[:200]}"),
         })
+        redact_call(rec, self.redaction.tightened(self.standing, mandate))
         if self.log is not None:
             rec = self.log.append(rec)
         if allow:
@@ -894,6 +904,7 @@ class Engine:
         }]
         rec["trust_refs"] = []
         rec["attestation"] = {"issuer": "self"}
+        redact_call(rec, self.redaction.tightened(self.standing, mandate))
         if self.log is not None:
             rec = self.log.append(rec)
         return Decision(False, reason, tier, bool(authenticated), None, None, rec, None, None, "block", checks, "rule", None)
@@ -908,6 +919,11 @@ class Engine:
             raise ValueError("outcomes are separate records only in MAP 0.2")
         if not decision.allow:
             raise ValueError("only a call that was allowed to run has an outcome (§6)")
+        pol = self.redaction.tightened(self.standing)
+        if not pol.outcome_content:
+            kw["include_content"] = False
+        if pol.max_inline is not None:
+            kw["max_inline"] = min(kw.get("max_inline") or pol.max_inline, pol.max_inline)
         rec = outcome_record(decision.record, status=status, output=output, error=error, **kw)
         self._outcomes[rec["outcomes"][0]["of"]["action_id"]] = status
         if status in ("failed", "not_run"):  # it took no effect, so it spends nothing (§8.5; uncertain calls count)

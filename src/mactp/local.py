@@ -77,6 +77,7 @@ def run(
     receipt: Any = None,
     checkpoint: Any = None,
     roles: Any = None,
+    redaction: Any = None,
 ) -> Run:
     """A started ``Run`` for ``request`` under ``mandate``.
 
@@ -96,6 +97,8 @@ def run(
     block): hand it to the principal or a witness, someone other than the log's writer (§7.4).
     ``checkpoint``: called with a receipt of the log so far after every allowed consequential or irreversible call
     (§7.5); required delivery is set by the standing mandate (``record.checkpoint: required``).
+    ``redaction``: a ``mactp.shared.redaction.Redaction``: what records write inline (§4.6), e.g.
+    ``Redaction(arguments={"iban"})``; the standing mandate's ``record.omit`` can only add to it.
     ``roles``: a ``RoleMap``: the agent this run is for (its id, role and model) and the Verifier that checks it
     (written as ``authorization.by``). Without one, the run's agent is ``agent_id`` holding Accountable and
     Responsible together, and no Verifier is named.
@@ -137,6 +140,7 @@ def run(
         agent_role=agent_role,
         embodiment=embodiment,
         verifier_by=verifier_by,
+        redaction=redaction,
         run_id=run_id,
         min_level=min_level,
     )

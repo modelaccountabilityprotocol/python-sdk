@@ -59,6 +59,14 @@ import yaml
 RISK_TIERS = ("read_only", "reversible", "consequential", "irreversible")  # least to most severe
 LEVELS = ("enterprise", "project", "user", "task")  # highest authority first
 
+# Mandates are must-understand (spec §11.2, Dec 30): a feature this SDK does not support is kept (so the
+# mandate's hash and signature still check) and every call it applies to is blocked with rule G6.
+CONSTRAINT_KINDS = ("equals", "one_of", "max", "from")  # supported; path_glob and command wait for the coding profile
+GRANT_FIELDS = ("tool", "args", "max_calls", "idempotent_retry")
+GRANT_PASSIVE = ("cites",)  # read but not acted on: they change no decision
+MANDATE_PASSIVE = ("derived", "extensions")
+SUPPORTED_REQUIRES: frozenset[str] = frozenset()
+
 
 @dataclass
 class ArgConstraint:
@@ -66,10 +74,12 @@ class ArgConstraint:
     one_of: list[Any] | None = None
     max: float | None = None
     from_: list[str] | None = None  # serialised as "from"
+    extra: dict[str, Any] = field(default_factory=dict)  # constraint kinds this SDK does not support (G6)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "ArgConstraint":
-        return cls(equals=d.get("equals"), one_of=d.get("one_of"), max=d.get("max"), from_=d.get("from"))
+        return cls(equals=d.get("equals"), one_of=d.get("one_of"), max=d.get("max"), from_=d.get("from"),
+                   extra={k: v for k, v in d.items() if k not in CONSTRAINT_KINDS})
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
@@ -81,6 +91,7 @@ class ArgConstraint:
             out["max"] = self.max
         if self.from_ is not None:
             out["from"] = self.from_
+        out.update(self.extra)
         return out
 
 
@@ -90,6 +101,7 @@ class Grant:
     args: dict[str, ArgConstraint] = field(default_factory=dict)
     max_calls: int | None = None
     idempotent_retry: bool = False  # §5.6: a retry of an uncertain call with an idempotency_key need not ask
+    extra: dict[str, Any] = field(default_factory=dict)  # other grant fields, kept as written (cites; unknown → G6)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Grant":
@@ -98,7 +110,13 @@ class Grant:
             args={k: ArgConstraint.from_dict(v or {}) for k, v in (d.get("args") or {}).items()},
             max_calls=d.get("max_calls"),
             idempotent_retry=bool(d.get("idempotent_retry", False)),
+            extra={k: v for k, v in d.items() if k not in GRANT_FIELDS},
         )
+
+    def unsupported(self) -> list[str]:
+        out = [f"grant.{k}" for k in self.extra if k not in GRANT_PASSIVE]
+        out += [f"constraint.{k}" for c in self.args.values() for k in c.extra]
+        return list(dict.fromkeys(out))
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"tool": self.tool}
@@ -108,6 +126,7 @@ class Grant:
             out["max_calls"] = self.max_calls
         if self.idempotent_retry:  # written only when set, so existing mandates keep their ref
             out["idempotent_retry"] = True
+        out.update(self.extra)
         return out
 
 
@@ -147,6 +166,21 @@ class Mandate:
     # {verifier_id, embodiment}); `verify` lists tiers that need an independent Verifier ({tier: "independent"}).
     verifier: Any = None
     verify: dict[str, str] = field(default_factory=dict)
+    # Fields this SDK does not model (spec §11.2, Dec 30): kept as written, so the hash and signature still
+    # check. `derived` and `extensions` are passive; `requires` and anything else is unsupported (G6).
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def unsupported(self, tool: str | None = None) -> list[str]:
+        """Mandate features this SDK does not support that apply to ``tool`` (to every call when ``tool`` is
+        None): ``requires`` entries, unknown fields, and the tool's grant's unknown fields or constraint kinds.
+        A call they apply to is blocked with rule G6, never decided as if they were not there."""
+        out = [f"requires.{r}" for r in self.extra.get("requires") or [] if r not in SUPPORTED_REQUIRES]
+        out += [k for k in self.extra if k not in MANDATE_PASSIVE and k != "requires"]
+        if tool is not None:
+            for g in self.grants:
+                if g.tool == tool:
+                    out += g.unsupported()
+        return list(dict.fromkeys(out))
 
     @property
     def checkpoint_required(self) -> bool:
@@ -189,6 +223,8 @@ class Mandate:
             d["verifier"] = self.verifier
         if self.verify:
             d["verify"] = dict(self.verify)
+        for k, v in self.extra.items():
+            d.setdefault(k, v)
         if include_signature and self.signature:
             d["signature"] = self.signature
         return d
@@ -221,6 +257,7 @@ class Mandate:
             verify=dict(d.get("verify") or {}),
             parent_ref=d.get("parent_ref"),
             signature=d.get("signature"),
+            extra={k: v for k, v in d.items() if k not in _MANDATE_FIELDS},
         )
 
     # ---------- identity ----------
@@ -278,6 +315,12 @@ class Mandate:
 # ---------- MANDATE.md parsing ----------
 _FRONT = re.compile(r"^---\s*\n(.*?)\n---\s*\n(.*)$", re.S)
 _SECTION = re.compile(r"^##\s+(.+?)\s*$", re.M)
+
+
+_MANDATE_FIELDS = frozenset({
+    "id", "principal", "kind", "objective", "permitted", "prohibited", "requires_approval", "acceptance", "grants",
+    "data_sources", "conditions", "limits", "task_in_data", "tiers", "critical_args", "forbid", "ask", "budgeted",
+    "level", "layers", "parent_ref", "signature", "record", "verifier", "verify", "dos", "donts"})
 
 
 def parse_mandate_md(text: str) -> Mandate:
@@ -413,6 +456,7 @@ def merge_standing(levels: list[Mandate]) -> Mandate:
         budgeted=None if all(m.budgeted is None for m in levels) else union_opt(levels),
         record=_merge_record(levels),
         verify={k: v for m in levels for k, v in (m.verify or {}).items()},
+        extra=_merge_extra(levels),
         level=lowest.level,
         layers=[{"id": m.id, "level": m.level or "unspecified", "ref": m.ref} for m in levels],
     )
@@ -447,11 +491,24 @@ def effective(standing: Mandate, task: Mandate) -> Mandate:
         record=dict(standing.record),
         verify=dict(standing.verify),
         verifier=task.verifier if task.verifier is not None else standing.verifier,
+        extra=_merge_extra([standing, task]),
         level="task",
         layers=standing.layers,
         parent_ref=standing.ref,
         signature=task.signature,
     )
+
+
+def _merge_extra(levels: list["Mandate"]) -> dict[str, Any]:
+    """Unmodelled fields across levels: ``requires`` adds up, so a feature one level needs is never lost;
+    for other fields the task (last) wins, and each still blocks with G6 wherever it applies."""
+    out: dict[str, Any] = {}
+    req = [r for m in levels for r in (m.extra or {}).get("requires") or []]
+    for m in levels:
+        out.update({k: v for k, v in (m.extra or {}).items() if k != "requires"})
+    if req:
+        out["requires"] = list(dict.fromkeys(req))
+    return out
 
 
 # Signing lives in signing.py; re-exported here so `from mactp.shared.mandate import sign` keeps working.
