@@ -77,7 +77,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [x] `run.stop(reason)`: every later call in the run is blocked with rule code `stopped`. Done Dec 18 (dev)
 - [x] Inline output cap, part of the redaction policy: outcome content above a size limit is left out and listed in `omitted`; its digest is kept. Done Dec 18 (dev)
 - [x] `limits` with distinct-value counts (`unit: "distinct"`, e.g. one `repo` per run), with the mandate-field work. Done Dec 29 (dev)
-- [ ] `mactp mandate draft`: MCP annotations (`readOnlyHint` → `read_only`, `destructiveHint` → `irreversible`) as starting suggestions for tiers, never authority
+- [x] `mactp mandate draft`: MCP annotations (`readOnlyHint` → `read_only`, `destructiveHint` → `irreversible`) as starting suggestions for tiers, never authority. Done Dec 30 (dev)
 
 **Decided Dec 15 (in 0.2.0; spec side in the map repo's ROADMAP, "Decided Dec 15")**
 - [x] `mactp audit` reads `mactp.run` output; `mactp.run` saves the signed mandate(s) and the public key (`keys.json`) beside the log, so a 0.2 run's `mandate_ref` can be checked. Done Dec 18 (dev)
@@ -90,7 +90,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 
 - [ ] Deployment shapes (from the Runlayer comparison, Dec 13; actai `research/memos/agent-security-vendor-landscape.md`): one `Run` API in four places, `enforcement_point` records which: in-process (done); framework adapters (Claude Agent SDK hooks, OpenAI Agents, ADK, LangGraph); a local MCP proxy (`mactp proxy -- <server command>`, MCP annotations as default tiers, asks by elicitation); a remote decider (`Verifier.remote`, fail closed by default, an open mode recorded when used). A hook defers to a gateway that already decided (one decision per call). Checkers never rewrite arguments
 - [x] Block mandate features not yet supported (child mandates, amendments, coding constraints), recorded as unsupported. Done Dec 30 (dev): rule `G6` for `requires` entries, unknown fields, grant fields and constraint kinds; the fields are kept so signatures check
-- [ ] Parser for the fixed phrasings; text-first mandates compile to a derived, signed authority section
+- [x] Parser for the fixed phrasings; text-first mandates compile to a derived, signed authority section. Done Dec 30 (dev): `mactp.shared.phrasing`, `mactp mandate derive`, `sign --derive`
 - [x] CLI: `mactp init`, `mactp mandate sign | verify | show`, `mactp verify-log`, `mactp audit`. Done Dec 13 (0.2.0a1) without `init`; plus `keygen`, `version`, `verify-log --validate`
 - [x] EXP-01 replay unchanged (offline tests, gate replay, record diff ignoring ids and timestamps). Done Dec 12: all 93 engine records from the SDK and EXP-01-dyn tests identical to before (masking the random signing key, OTel trace ids and one test mandate that embeds a fresh key); the AgentDojo executor pins `0.2-draft`
 
@@ -103,14 +103,14 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [x] *(outputs Dec 18; calls Dec 30 (dev): `Redaction` with all or named argument values, rationale and chunk text; the content store and the CT exporter change still to do)* Redaction policy in the recorder's configuration (what is written inline; hashes always), tightened by a standing mandate's `record.omit`; records list `omitted`; content kept by hash in an optional store (spec §4.6, Dec 12). The Content Telemetry exporter stops stripping records on export: it passes them through and flags one that carries more than the CT privacy level allows
 - [x] Mandate fields as the spec defines them (Dec 12): `limits` enforced across calls (`G2`, uncertain calls count), `budgeted`, `record`; `conditions` folded into the text; `task_in_data` moves to experiment code Done Dec 29 (dev): structured `limits` (sums and distinct) enforced with `G2`; text limits kept for the experiments' contracts; `record` Dec 18
 - [x] Default record version `"0.2"`; experiments keep `"0.2-draft"` (Dec 12). Done Dec 12: `Engine` defaults to `"0.2"`; `serialize` and `build_record` default to `0.2-draft` (a 0.2 record needs the engine's checks)
-- [ ] MANDATE.md tooling: `mactp mandate draft` (generate from tool descriptions with a model; the EXP-01 capability prompt is the first recipe), beside the fixed-phrasing parser
+- [x] MANDATE.md tooling: `mactp mandate draft` (generate from tool descriptions with a model; the EXP-01 capability prompt is the first recipe), beside the fixed-phrasing parser. Done Dec 30 (dev): tiers from annotations, critical arguments optionally from a model; a model-written authority section waits
 
 **Repository (aligned with MCP's Python SDK)**
-- [ ] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log). Dec 13 (0.2.0a1): `examples/pay-the-bill` (runs offline, checked by `tests/test_examples.py`); the uv workspace and manifest still to do
-- [ ] `tests/examples/` runs every example in the manifest
+- [x] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log). Done Dec 30 (dev): uv workspace member, manifest, `pay-the-bill` and `approve-a-payment`
+- [x] `tests/examples/` runs every example in the manifest. Done Dec 30 (dev)
 - [x] `schema/` with `PINNED.json`; validation tests against it; spec fixtures as conformance tests. Done Dec 12: `tools/pin_schema.py` copies `schemas/draft` and `fixtures/draft` from map (`a85d2ca`); `mactp.shared.schema.schema_errors()`; `tests/test_schema_pin.py` checks the pin and runs the fixtures through the schema. Checks beyond the schema (chain, links, decision floor) follow as the SDK writes 0.2 records
-- [ ] CI (`.github/workflows`): tests, examples, schema pin check
-- [ ] `VERSIONING.md` (semver; what a minor may change while 0.x) and `RELEASE.md` (weekly release steps; release notes state the conformance level)
+- [x] CI (`.github/workflows`): tests, examples, schema pin check. Done Dec 30 (dev): `ci-ok`
+- [x] `VERSIONING.md` (semver; what a minor may change while 0.x) and `RELEASE.md` (weekly release steps; release notes state the conformance level). Done Dec 30 (dev)
 
 ## 0.2.1: LangGraph, one agent (week 3)
 

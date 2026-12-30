@@ -115,23 +115,29 @@ mactp keygen key.pem                              # ed25519 key pair (key.pem pr
 mactp mandate sign MANDATE.md --key key.pem       # -> MANDATE.signed.json
 mactp mandate verify MANDATE.signed.json --pubkey key.pub.pem
 mactp mandate show MANDATE.md
+mactp mandate derive MANDATE.md --out derived.json   # a text-first mandate's authority section (phrasing/v1)
+mactp mandate sign MANDATE.md --derive --key key.pem # derive, then sign
+mactp mandate draft tools.json --server my-bank      # a standing MANDATE.md to edit, from an MCP tools/list result
 mactp verify-log runs/today/map.jsonl --validate --receipt receipt.json  # chain, map-validate's checks, the receipt
 mactp audit RUN_FOLDER                            # run folders: records, mandates, keys
 ```
 
 ## What 0.2.0 does and doesn't do
 
-*Work in progress on `dev` (Dec 18, 2026); 0.2.0a2 is the latest tag.*
+*Work in progress on `dev` (Dec 30, 2026); 0.2.0a2 is the latest tag.*
 
 | Supported | Not yet (see [ROADMAP.md](ROADMAP.md)) |
 |---|---|
 | One agent, sequential tool calls, in your Python loop | Framework adapters (LangGraph next), Claude Code hooks, an MCP proxy |
-| MANDATE.md (YAML front matter plus text sections), signing, standing and task mandates | Plain-text mandates without front matter (the fixed phrasings), `mactp mandate draft` |
-| Rule and text checks, ask and escalate, outcomes, retries (`retry_of`), recovery and resuming a run from its log | Spending `limits` across calls; the full redaction policy (only outputs so far); a remote Verifier |
-| Record-only logs (`mactp.Recorder`), with or without an external policy's decisions | Handoff between agents (level 3, 0.2.3) |
-| Closing record, receipt, checkpoints (`checkpoint=`, `record.checkpoint: required`), log states | A decider that signs its decisions (with the remote Verifier) |
-| Fail closed (`unavailable`), `run.stop()` (`stopped`), an inline output cap (`max_inline`) | Parallel calls, delegation to other agents (levels 2–4) |
-| MAP 0.2 records that pass map-validate; OTel `act_ai.authorization.*`; `mactp` CLI | |
+| MANDATE.md (YAML front matter plus text sections), signing, standing and task mandates; text-first mandates (`phrasing/v1`, `mactp mandate derive`); `mactp mandate draft` from MCP tool annotations | A model that derives the authority section from free text (only the fixed phrasings today) |
+| Rule and text checks, ask and escalate, outcomes, retries (`retry_of`), recovery and resuming a run from its log; spending `limits` across calls (`G2`) | A remote Verifier |
+| Asks answered later (`PENDING`, `run.resume`), signed approvals bound to one call, the tool service's own check (`mactp.service`, MCP `_meta`) | Answers that hold for the rest of the run (amendments, 0.2.3) |
+| Roles (`AgentRef`, `RoleMap`), the Verifier written as `authorization.by`, an independent Verifier per tier | Handoff between agents (level 3, 0.2.3) |
+| Record-only logs (`mactp.Recorder`), with or without an external policy's decisions | A decider that signs its decisions (with the remote Verifier) |
+| Closing record, receipt, checkpoints (`checkpoint=`, `record.checkpoint: required`), log states | Parallel calls, delegation to other agents (levels 2–4) |
+| Fail closed (`unavailable`), `run.stop()` (`stopped`), unsupported mandate features blocked (`G6`) | The content store for redacted content |
+| Redaction (`Redaction`: all or named argument values, rationale, chunk text, outcome content, an inline output cap) | |
+| MAP 0.2 records that pass map-validate; OTel `act_ai.authorization.*`; `mactp` CLI; examples checked in CI | |
 
 **Record formats.** New records are MAP `"0.2"`. Records written before (`"0.2-draft"`, including the EXP-01 release runs published with the launch, and `"0.1"`) stay as written: they are hash-chained receipts. `mactp verify-log` and `mactp audit` check all three; `mactp.compat.read_record` reads older ones. The experiments pin `Engine(record_version="0.2-draft")`.
 
