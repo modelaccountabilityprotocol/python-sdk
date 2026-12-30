@@ -50,12 +50,14 @@ def _signer(key: Signer | str | Path | None) -> Signer | None:
 
 
 def _verifier(v: Any):
-    if v is None or not isinstance(v, str):
-        return v
     from .llm import ModelSpec
     from .server.verifier.llm import Verifier
 
-    return Verifier(ModelSpec.parse(v), mode="mandate", escalate=True)
+    if isinstance(v, str):
+        v = ModelSpec.parse(v)
+    if isinstance(v, ModelSpec):  # a provider spec, or any model through its own complete() (Dec 30)
+        return Verifier(v, mode="mandate", escalate=True)
+    return v
 
 
 def run(
@@ -89,7 +91,8 @@ def run(
     is verified against it. With ``pubkey`` only: the mandate must already be signed by that key. With
     neither there is nothing to authenticate the mandate, which blocks every call; that is an error here.
 
-    ``verifier``: a model spec string (``"openai:gpt-4.1"``) or a Verifier; ``None`` for rules only, in which
+    ``verifier``: a model spec string (``"openai:gpt-4.1"``), a ``ModelSpec`` (with ``complete=`` for any other
+    model, e.g. a Foundry deployment: ``ModelSpec("openai", "gpt-4.1", complete=fn)``) or a Verifier; ``None`` for rules only, in which
     case a call no grant covers escalates. ``ask``: the principal; ``escalate``: the calling agent, asked
     first for an escalation (§8.7). ``log``: a path or ``RecordLog``; ``None`` keeps records in memory only.
 
