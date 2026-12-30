@@ -1,2 +1,4 @@
-# Every change needs a review from a code owner (with the ruleset on main).
+# Reviews are requested from the code owners on every pull request. The ruleset on main requires a pull
+# request and the `ci-ok` check; it does not require an approval while there is one maintainer (GitHub does not
+# let a pull request's author approve it). Turn on "Require review from Code Owners" with a second maintainer.
 *  @msrik

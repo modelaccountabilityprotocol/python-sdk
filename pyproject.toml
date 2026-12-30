@@ -13,7 +13,7 @@ agentdojo = []  # expects the benchmark's own agentdojo in the environment
 otel = ["opentelemetry-api>=1.30"]
 ct = []  # Content Telemetry export: standard library only; map-validate optional for input checks
 schema = ["jsonschema>=4.21"]  # validate records and mandates against the pinned MAP schemas
-dev = ["pytest>=8", "jsonschema>=4.21"]
+dev = ["pytest>=8", "jsonschema>=4.21", "opentelemetry-sdk>=1.30"]  # the OTel span tests need the SDK, not only the API
 
 [project.scripts]
 mactp = "mactp.cli:main"
@@ -35,3 +35,7 @@ packages = ["src/mactp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# The examples are a workspace member (examples/pyproject.toml), not part of the published package.
+[tool.uv.workspace]
+members = ["examples"]

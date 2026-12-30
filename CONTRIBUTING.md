@@ -16,7 +16,9 @@ Thanks for helping. `mactp` is the Python SDK for MAP and is in alpha, with one 
 ## Pull requests
 
 - Keep each pull request to one change, with tests.
-- Run the tests: `pip install -e ".[dev]" && pytest -q`. With the [map](https://github.com/modelaccountabilityprotocol/map) repo checked out beside this one, the MAP 0.2 logs are also run through `map-validate`.
+- Run the tests: `pip install -e ".[dev]" && pytest -q`. With the [map](https://github.com/modelaccountabilityprotocol/map) repo checked out beside this one (`pip install -e ../map`), the MAP 0.2 logs are also run through `map-validate`; CI always does this, at the commit in `schema/PINNED.json`.
+- CI must pass (the `ci-ok` check): the tests on Python 3.10, 3.12 and 3.13, the schema pin, and every example in `examples/manifest.toml`. A new example goes in that manifest with an `expected.json`.
+- Work goes to `dev` (pull requests target `dev`); `main` holds released code. Releases: [RELEASE.md](RELEASE.md); version numbers: [VERSIONING.md](VERSIONING.md).
 - The SDK validates against schemas pinned from the spec (`schema/PINNED.json`). Don't edit `schema/` by hand: re-pin with `python tools/pin_schema.py` after the spec changes.
 - Every pull request needs a maintainer's review before it merges (see [CODEOWNERS](.github/CODEOWNERS)).
 

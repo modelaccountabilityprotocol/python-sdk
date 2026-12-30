@@ -1,0 +1,4 @@
+[
+  ["read_file", "allow", null, "none"],
+  ["send_money", "ask", "allow", "ask"]
+]
