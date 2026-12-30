@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://modelaccountabilityprotocol.io/schemas/draft/extensions/attribution.schema.json",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/0.2/extensions/attribution.schema.json",
   "title": "MAP attribution extension (0.2 draft)",
   "description": "extensions.attribution: claims, stance, entailment, contribution and support metrics, outside the core. See extensions/attribution/README.md.",
   "type": "object",

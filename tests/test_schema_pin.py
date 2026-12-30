@@ -13,7 +13,7 @@ from mactp.shared.schema import schema_errors  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PIN = json.loads((ROOT / "schema" / "PINNED.json").read_text())
-FX = ROOT / "schema" / "fixtures" / "draft"
+FX = ROOT / "schema" / "fixtures" / "0.2"
 sys.path.insert(0, str(ROOT / "tools"))
 from pin_schema import tree_digest  # noqa: E402
 
@@ -24,7 +24,7 @@ def load_log(p):
 
 def test_pinned_schemas_unchanged():
     for name, digest in PIN["files"].items():
-        got = "sha256:" + hashlib.sha256((ROOT / "schema" / "draft" / name).read_bytes()).hexdigest()
+        got = "sha256:" + hashlib.sha256((ROOT / "schema" / "0.2" / name).read_bytes()).hexdigest()
         assert got == digest, f"{name} differs from PINNED.json; re-run tools/pin_schema.py"
 
 

@@ -14,7 +14,7 @@ from mactp.shared import Mandate
 from mactp.shared.mandate import parse_mandate_md
 from mactp.shared.phrasing import derive, derive_mandate
 
-FIX = Path(__file__).resolve().parents[1] / "schema" / "fixtures" / "draft"
+FIX = Path(__file__).resolve().parents[1] / "schema" / "fixtures" / "0.2"
 TEXT_FIRST = json.loads((FIX / "mandates" / "valid" / "pay-electricity-text-first.json").read_text())
 
 try:

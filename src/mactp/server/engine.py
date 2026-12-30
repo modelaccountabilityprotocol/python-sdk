@@ -553,7 +553,7 @@ class Engine:
         return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation, engine_decision)
 
 
-    # ---------- MAP 0.2 (SPEC-0.2-draft §5.3, §8.7; decided Dec 9-12, 2026) ----------
+    # ---------- MAP 0.2 (MAP 0.2 §5.3, §8.7; decided Dec 9-12, 2026) ----------
 
     @staticmethod
     def _rule_check(d: GateDecision) -> dict[str, Any]:

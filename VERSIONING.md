@@ -17,7 +17,7 @@ Patch releases in 0.2 add features (0.2.1 LangGraph, 0.2.2 parallel calls, 0.2.3
 
 | `mactp` | Writes | Reads and checks | Schemas pinned from |
 |---|---|---|---|
-| 0.2.x | MAP 0.2 (`map_version: "0.2"`) | MAP 0.2, the MAP-Action preview (`"0.2-draft"`) and 0.1 | `map` at the commit in `schema/PINNED.json` (the `v0.2` tag from 0.2.0) |
+| 0.2.x | MAP 0.2 (`map_version: "0.2"`) | MAP 0.2, the MAP-Action preview (`"0.2-draft"`) and 0.1 | `map` `schemas/0.2` and `fixtures/0.2` at the commit in `schema/PINNED.json` (the `v0.2` release) |
 | 0.2.0a1, a2 | MAP 0.2 draft records | the same | `map` `schemas/draft` |
 
 - An `Engine` writes one record version (`record_version=`), and one log holds one version.

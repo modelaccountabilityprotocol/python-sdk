@@ -17,26 +17,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ["record.schema.json", "mandate.schema.json", "extensions/attribution.schema.json"]
+VERSION = "0.2"  # the MAP version pinned: map's schemas/VERSION and fixtures/VERSION
 
 
 def main(spec_dir: str | None = None) -> None:
     if spec_dir is None:  # ../map, or the older local folder name ../map-spec
         spec_dir = next((d for d in ("../map", "../map-spec") if (ROOT / d / "SPEC.md").is_file()), "../map")
     spec = (ROOT / spec_dir).resolve()
-    src = spec / "schemas" / "draft"
+    src = spec / "schemas" / VERSION
     commit = subprocess.run(["git", "-C", str(spec), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     dirty = subprocess.run(["git", "-C", str(spec), "status", "--porcelain", "schemas/draft"], capture_output=True, text=True).stdout.strip()
     if dirty:
         sys.exit(f"the map repo has uncommitted schema changes; commit them first:\n{dirty}")
-    out = ROOT / "schema" / "draft"
+    out = ROOT / "schema" / VERSION
     if out.exists():
         shutil.rmtree(out)
-    pinned = {"source": "map schemas/draft", "commit": commit, "files": {}}
+    pinned = {"source": f"map schemas/{VERSION}", "commit": commit, "files": {}}
     for name in FILES:
         (out / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src / name, out / name)
         pinned["files"][name] = "sha256:" + hashlib.sha256((out / name).read_bytes()).hexdigest()
-    fx_src, fx_out = spec / "fixtures" / "draft", ROOT / "schema" / "fixtures" / "draft"
+    fx_src, fx_out = spec / "fixtures" / VERSION, ROOT / "schema" / "fixtures" / VERSION
     if fx_out.exists():
         shutil.rmtree(fx_out)
     shutil.copytree(fx_src, fx_out)

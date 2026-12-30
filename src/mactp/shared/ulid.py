@@ -1,4 +1,4 @@
-"""ULIDs for MAP 0.2 ``record_id`` (SPEC-0.2-draft §2): 48-bit millisecond time + 80 random bits,
+"""ULIDs for MAP 0.2 ``record_id`` (MAP 0.2 §2): 48-bit millisecond time + 80 random bits,
 Crockford base32, 26 characters. Monotonic within one process: a second id in the same millisecond
 increments the random part, so ids sort in write order.
 

@@ -1,4 +1,4 @@
-"""Content Telemetry export for MAP 0.2 records (SPEC-0.2-draft §4, binding README §12).
+"""Content Telemetry export for MAP 0.2 records (MAP 0.2 §4, binding README §12).
 
 A 0.2 record already says what was in the step's context (sources and chunks) and what its output
 cites (``citations``), so the CT lifecycle events ``content_grounded`` and ``content_cited`` come
@@ -210,7 +210,7 @@ def derive_findings(rec: dict, ref: dict, citation_type) -> list[dict]:
 
 
 def redact(record: dict) -> dict:
-    """The 0.2 redacted form (SPEC-0.2-draft §4.6): no chunk text, argument values, outcome content,
+    """The 0.2 redacted form (MAP 0.2 §4.6): no chunk text, argument values, outcome content,
     rationale text, or claim text in the attribution extension. Selectors and hashes stay."""
     import copy
 

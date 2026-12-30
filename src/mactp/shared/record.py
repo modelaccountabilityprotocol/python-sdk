@@ -127,7 +127,7 @@ def _serialize_0_2_draft(ev: ActionEvidence) -> dict[str, Any]:
     return rec
 
 
-# ---------- MAP 0.2 (SPEC-0.2-draft.md, map a85d2ca) ----------
+# ---------- MAP 0.2 (MAP 0.2, map SPEC.md) ----------
 
 def h02(value: Any) -> str:
     """Hash as MAP 0.2 writes it: SHA-256 of a string's UTF-8 bytes, of the JCS form for anything else."""
@@ -225,7 +225,7 @@ def _authority(ev: ActionEvidence, action_id: str) -> tuple[list[dict], list[dic
 
 
 def _serialize_0_2(ev: ActionEvidence) -> dict[str, Any]:
-    """The MAP 0.2 record for one step with one call (SPEC-0.2-draft §2, §5).
+    """The MAP 0.2 record for one step with one call (MAP 0.2 §2, §5).
 
     ``step.seq`` and ``step.prev`` are written as for the first step of a chain; ``RecordLog`` sets them
     when it appends. Needs the engine's checks: a record built without them is an error.
@@ -474,7 +474,7 @@ def _verify_log_0_2(lines: list[str]) -> tuple[bool, int, str]:
     return True, n, "ok"
 
 
-# ---------- receipts (SPEC-0.2-draft §7.4; mactp 0.2.0a2, Dec 15, 2026) ----------
+# ---------- receipts (MAP 0.2 §7.4; mactp 0.2.0a2, Dec 15, 2026) ----------
 #
 # A receipt is the head of each agent's chain when the run is closed: run id, and per agent the seq and digest
 # of its last record. Every record's digest is in the next record's ``prev``, so the head digest commits to the

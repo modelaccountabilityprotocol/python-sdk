@@ -1,6 +1,6 @@
 [project]
 name = "mactp"
-version = "0.2.0a2"
+version = "0.2.0"
 description = "Python SDK for MAP, the Model Accountability Protocol: signed MANDATE.md, a Verifier that checks every tool call, MAP records"
 readme = "README.md"
 license = "Apache-2.0"
@@ -30,7 +30,7 @@ build-backend = "hatchling.build"
 packages = ["src/mactp"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"schema/draft" = "mactp/schema/draft"
+"schema/0.2" = "mactp/schema/0.2"
 "schema/PINNED.json" = "mactp/schema/PINNED.json"
 
 [tool.pytest.ini_options]

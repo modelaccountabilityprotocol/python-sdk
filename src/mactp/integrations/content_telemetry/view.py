@@ -47,7 +47,7 @@ def _r(x: float) -> float:
 
 def record_digest(record: dict) -> str:
     """The record's digest for CT ``data.evidence``: SHA-256 over its JCS form (MAP 0.1 §11.1); for
-    0.2 records without ``attestation.signature`` (SPEC-0.2-draft §2)."""
+    0.2 records without ``attestation.signature`` (MAP 0.2 §2)."""
     if record.get("map_version") == "0.2" and "signature" in (record.get("attestation") or {}):
         record = {**record, "attestation": {k: v for k, v in record["attestation"].items() if k != "signature"}}
     return "sha256:" + hashlib.sha256(jcs_bytes(record)).hexdigest()

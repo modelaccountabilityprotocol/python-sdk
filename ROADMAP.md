@@ -57,7 +57,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [x] Regression tests: `tests/test_run_a2.py` (17; the resume, retry and audit tests fail on 0.2.0a1)
 - [x] Release: `v0.2.0a2` tagged on `main` (Dec 15); the install line works once the repo is public (until then, clone over SSH)
 
-## 0.2.0: Level 1 core (week 2)
+## 0.2.0: Level 1 core (released with MAP 0.2)
 
 **Library**
 - [x] Version-free evidence object (`mactp.shared.evidence`); serializers by version (`SERIALIZERS`, `serialize(ev, version)`); `Engine(record_version=...)`, default `0.2-draft` (`0.2` from Dec 12). Done Dec 7: records identical to before (checked on every engine record in the SDK tests, masking only the random signing key and OTel trace ids); SDK, EXP-01-dyn, EXP-01 and EXP-01-swarm offline tests pass

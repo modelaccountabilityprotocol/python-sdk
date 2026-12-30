@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://modelaccountabilityprotocol.io/schemas/draft/mandate.schema.json",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/0.2/mandate.schema.json",
   "title": "MAP mandate, structured form (0.2 draft)",
   "description": "What a MANDATE.md becomes once parsed and, for text-first mandates, derived. This is what is hashed (mandate_ref) and signed. See SPEC-0.2-draft.md §8-§10.",
   "type": "object",

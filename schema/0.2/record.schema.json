@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://modelaccountabilityprotocol.io/schemas/draft/record.schema.json",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/0.2/record.schema.json",
   "title": "MAP record (0.2 draft)",
   "description": "One step of one agent: answer evidence (sources, citations, evidence weights), calls and outcomes. Claims and scores are in the attribution extension. See SPEC-0.2-draft.md §3-§6.",
   "type": "object",

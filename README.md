@@ -6,13 +6,13 @@ The rule it enforces: *an action with no chain to a signed mandate does not exec
 
 The protocol is MAP; `mactp` is the package, import and command name. The spec, schemas and validator live in [`map`](https://github.com/modelaccountabilityprotocol/map). Site: [modelaccountabilityprotocol.io](https://modelaccountabilityprotocol.io).
 
-> **Status: 0.2.0a2, alpha (Dec 2026).** Writes MAP 0.2 records (the [0.2 draft spec](https://github.com/modelaccountabilityprotocol/map/blob/main/SPEC-0.2-draft.md)) for one agent in a Python loop you control. APIs may change before 0.2.0. Not on PyPI yet. What each release adds: [ROADMAP.md](ROADMAP.md).
+> **Status: 0.2.0 (released with [MAP 0.2](https://github.com/modelaccountabilityprotocol/map/blob/main/SPEC.md)).** Conformance level 1: one agent, sequential tool calls, in a Python loop you control; record-only logs; a tool service's own check. Not on PyPI yet. Version rules: [VERSIONING.md](VERSIONING.md); what each release adds: [ROADMAP.md](ROADMAP.md).
 
 ## Install
 
 ```bash
-pip install "mactp @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0a2"
-pip install "mactp[llm] @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0a2"   # with model providers for the Verifier
+pip install "mactp @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0"
+pip install "mactp[llm] @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0"   # with model providers for the Verifier
 ```
 
 ## Quickstart
@@ -124,7 +124,7 @@ mactp audit RUN_FOLDER                            # run folders: records, mandat
 
 ## What 0.2.0 does and doesn't do
 
-*Work in progress on `dev` (Dec 30, 2026); 0.2.0a2 is the latest tag.*
+*As released in 0.2.0.*
 
 | Supported | Not yet (see [ROADMAP.md](ROADMAP.md)) |
 |---|---|

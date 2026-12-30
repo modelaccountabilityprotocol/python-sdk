@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.2.0 (unreleased, on `dev`)
+## 0.2.0
 
-Against map at the 0.2 release candidate (`feat/0.2-freeze`, `13f4ac3`, then `ff4d2d3` on Dec 29 and `2fc15a0` on Dec 30; schemas and fixtures re-pinned).
+Released with MAP 0.2 (map tag `v0.2`). Writes MAP 0.2 records; conformance level 1 (one agent, sequential calls), the record-only profile, and the tool service's own check. Schemas and fixtures pinned from map `schemas/0.2` and `fixtures/0.2` (`schema/PINNED.json`; the folders were `draft` in the alphas). Breaking since 0.2.0a2: the experiments' helpers left the core (below); the default record role is `accountable`.
+
+Built against map's 0.2 release candidate (`feat/0.2-freeze`: `13f4ac3`, `ff4d2d3` Dec 29, `2fc15a0` and `e28cebe` Dec 30), re-pinned at each.
 
 - **Breaking: the experiments' helpers left the core** (Dec 30): `mactp.client.compiler`, `mactp.client.contract` and `mactp.principal` (`DenyAll`, `ApproveAll`, `SimulatedPrincipal`) moved to `mactp.integrations.experiments` (`compiler`, `contract`, `principal`), outside the API (VERSIONING.md). `mactp.client` now exports only `Run`, `Call` and `Blocked`. The experiments' records are unchanged (the replay of all 93 engine records matches).
 - **The Verifier on any model** (Dec 30): `ModelSpec(provider, model, complete=fn)` calls your own `fn(system, user, max_tokens) -> str | Completion` instead of a provider SDK, so a Microsoft Foundry or Azure OpenAI deployment, a local model or a gateway works as the Verifier with no new provider in mactp. `mactp.run(verifier=ModelSpec(...))` takes it directly. Records and the independence check use the `provider` and `model` you give (name the model's maker, not its host). Tests: `tests/test_verifier_complete.py`.
