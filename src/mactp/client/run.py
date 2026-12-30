@@ -51,6 +51,7 @@ from typing import Any, Callable
 
 from ..shared.context import Observation, RunContext
 from ..shared.decider import Decider, DecisionLike
+from ..shared.ask import AskAnswer
 from ..shared.mandate import Mandate
 from ..shared.record import closing_record, outcome_record, receipt as log_receipt, record_digest
 
@@ -85,7 +86,15 @@ class Call:
         return self.decision.record
 
     @property
+    def pending(self) -> bool:
+        """The ask went out and no answer came yet (the resolver returned ``PENDING``); nothing is written.
+        Answer it with ``run.resume(call, answer)``."""
+        return bool(getattr(self.decision, "pending", False))
+
+    @property
     def action_id(self) -> str:
+        if self.pending:
+            return self.decision.action_id
         return self.record["actions"][0]["action_id"]
 
     @property
@@ -220,6 +229,22 @@ class Run:
             if self.on_checkpoint is not None and (d.record["actions"][0].get("tier") in SEVERE):
                 self._deliver_checkpoint()
         return call
+
+    def resume(self, call: Call, answer: "AskAnswer", *, resolved_by: str = "principal") -> Call:
+        """Answer a pending call (Dec 30): the engine decides it with ``answer`` (a signed approval is checked
+        against the call) and writes its record. Run the returned call only if ``.allowed``."""
+        if not call.pending:
+            raise ValueError("this call is not waiting for an answer")
+        if self.receipt is not None:
+            raise RuntimeError("this run is closed; start a new run for more calls")
+        if self.stopped is not None:
+            self.decider._pending.pop(call.action_id, None)
+            return self._refuse(call.tool, call.args, "stopped", f"the run was stopped: {self.stopped}", call.action_id)
+        d = self.decider.answer(call.action_id, answer, resolved_by=resolved_by)
+        out = Call(call.tool, dict(call.args), d)
+        if out.allowed:
+            self.open[out.action_id] = out
+        return out
 
     def stop(self, reason: str = "stopped by the operator") -> None:
         """Block every later call in this run (rule ``stopped``); calls already allowed are not affected."""

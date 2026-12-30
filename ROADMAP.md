@@ -68,7 +68,8 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 **Decided Dec 29 (in 0.2.0; design note `mactp-roles-agents-integrations.md`)**
 - [x] `AgentRef`, `RoleMap`, role interfaces; `mactp.run(roles=...)` writes `authorization.by`; default role `accountable`; mandate `verifier` / `verify` with rule code `verifier`. Done Dec 29 (dev)
 - [ ] Asks that carry the run's history of the same request, and answers for the rest of the run as amendments (`resolution.amendment_ref`, applied down the chain): with level 3 (0.2.3)
-- [ ] The full escalation ladder across Verifiers and Accountable agents, `Pending` and `run.resume`: with the LangGraph adapter (0.2.1) and level 3
+- [x] `Pending` and `run.resume`, signed approvals, the service-side check (`mactp.service`): pulled into 0.2.0 on Dec 30 for the Foundry banking demo
+- [ ] The full escalation ladder across Verifiers and Accountable agents: with the LangGraph adapter (0.2.1) and level 3
 
 **Decided Dec 13 (in 0.2.0; from the Runlayer comparison)**
 - [x] Fail closed: when the decider raises or cannot be reached, `Run.before` raises `Blocked` and the call never runs (no fail-open mode yet). Done Dec 18 (dev)
