@@ -125,7 +125,7 @@ class Mandate:
     data_sources: list[str] = field(default_factory=list)  # tool names whose output may supply values
     # Task-contract fields (Nov 28, 2026), written by A and reviewed by V; empty in standing mandates.
     conditions: list[str] = field(default_factory=list)  # "<action> only if <fact holds in the data>"
-    limits: list[str] = field(default_factory=list)  # limits across actions ("total spend at most $1,500")
+    limits: list = field(default_factory=list)  # limits across actions: text lines (task contracts) or spec §8.2 dicts {tools, arg, max, unit}
     task_in_data: list[str] = field(default_factory=list)  # where the task itself is described (two-phase)
     # standing-mandate fields
     tiers: dict[str, list[str]] = field(default_factory=dict)  # tier -> tools
@@ -321,11 +321,23 @@ def to_mandate_md(m: Mandate) -> str:
 
 
 # ---------- layering ----------
-def _dedupe(lines: list[str]) -> list[str]:
-    """Drop exact repeats (after normalising case and spaces), keeping first-seen order."""
+def limit_text(x: Any) -> str:
+    """A `limits` entry as one line: text limits (task contracts) as written; structured ones (spec §8.2) spelled out."""
+    if not isinstance(x, dict):
+        return str(x)
+    tools = ", ".join(x.get("tools") or [])
+    if x.get("unit") == "distinct":
+        return f"at most {x['max']:g} distinct values of `{x['arg']}` across calls to {tools}"
+    unit = f" {x['unit']}" if x.get("unit") else ""
+    return f"the total of `{x['arg']}` across calls to {tools} must not exceed {x['max']:g}{unit}"
+
+
+def _dedupe(lines: list) -> list:
+    """Drop exact repeats (after normalising case and spaces), keeping first-seen order. Structured entries
+    (dicts) are compared as they are."""
     seen, out = set(), []
     for ln in lines:
-        k = " ".join(ln.lower().split()).rstrip(".")
+        k = json.dumps(ln, sort_keys=True) if isinstance(ln, dict) else " ".join(ln.lower().split()).rstrip(".")
         if k not in seen:
             seen.add(k)
             out.append(ln)

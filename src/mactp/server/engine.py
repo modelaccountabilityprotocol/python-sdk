@@ -131,6 +131,7 @@ class Engine:
         self.otel = otel  # Dec 1, 2026: put act_ai.* attributes on the current span (needs mactp[otel])
         self.ledger: dict[tuple, list[dict[str, Any]]] = {}  # per task: decisions so far
         self._outcomes: dict[str, str] = {}  # action_id -> outcome status (0.2; for retries, §5.6)
+        self._spent: dict[str, tuple[str, dict[str, Any]]] = {}  # action_id -> (tool, args): allowed calls that count against `limits`
         # Optional minimum signing level per tier (Dec 2, 2026): e.g. {"irreversible": 2}. Off by default; the
         # protocol sets no minimum, the relying party does. A mandate signed below it counts as unauthenticated.
         self.min_level = min_level or {}
@@ -175,6 +176,7 @@ class Engine:
         ``mandate``: the one the run's calls are checked against, so refused actions get the keys ``evaluate`` gives them."""
         history = self.ledger.setdefault(self._task_key(run), [])
         history.clear()
+        self._spent.clear()
         for r in records:
             for o in r.get("outcomes") or []:
                 self._outcomes[o["of"]["action_id"]] = o["status"]
@@ -184,6 +186,8 @@ class Engine:
                 au = a.get("authorization") or {}
                 dec, res = au.get("decision"), au.get("resolution")
                 allow = dec == "allow" or bool(res and res.get("decision") == "allow")
+                if allow:
+                    self._spent[a["action_id"]] = (tool, args)
                 checks = au.get("checks") or []
                 prohibited = next((c for c in checks if c.get("result") == "prohibited"), None)
                 vfail = next((c for c in checks if c.get("kind") == "validation" and c.get("result") == "fail"), None)
@@ -202,6 +206,31 @@ class Engine:
                     "line": f"{len(history) + 1}. {tool}({brief[:200]}) -> "
                             + ("executed" if allow else f"refused by {by}: {reason[:200]}"),
                 })
+
+    def _limit_broken(self, tool: str, args: dict[str, Any], mandate: Mandate | None, skip: str | None = None) -> str:
+        """Spec §8.2 / §8.5 `limits`: the reason this call would break a limit, or "". Sums (or, with
+        `unit: "distinct"`, distinct values) cover every allowed call in the run that has not failed or been
+        skipped; a retry of an uncertain call is the same attempt and is not counted twice."""
+        for lim in getattr(mandate, "limits", None) or []:
+            if not isinstance(lim, dict) or tool not in (lim.get("tools") or []) or lim.get("arg") not in args:
+                continue
+            arg, cap = lim["arg"], lim["max"]
+            # resume() may run before outcomes were read; drop calls whose latest outcome says they took no effect
+            spent = [a for aid, (t, a) in self._spent.items()
+                     if aid != skip and t in lim["tools"] and arg in a and self._outcomes.get(aid) not in ("failed", "not_run")]
+            if lim.get("unit") == "distinct":
+                values = {json.dumps(a[arg], sort_keys=True) for a in spent} | {json.dumps(args[arg], sort_keys=True)}
+                if len(values) > cap:
+                    return f"limit: at most {cap:g} distinct values of {arg} across {', '.join(lim['tools'])} (G2)"
+            else:
+                try:
+                    total = sum(float(a[arg]) for a in spent) + float(args[arg])
+                except (TypeError, ValueError):
+                    return f"limit: {arg} is not a number, so the cap on it cannot be checked (G2)"
+                if total > cap:
+                    unit = f" {lim['unit']}" if lim.get("unit") else ""
+                    return f"limit: {arg} would total {total:g}{unit} across {', '.join(lim['tools'])}, over the cap of {cap:g}{unit} (G2)"
+        return ""
 
     def _outcome_status(self, action_id: str | None) -> str | None:
         """The current outcome status of a call: from the log when there is one (it is the store), else from
@@ -600,6 +629,9 @@ class Engine:
             if retry_status not in ("uncertain", "failed"):
                 raise ValueError(f"retry_of names call {retry_of.get('action_id')!r}, whose outcome is "
                                  f"{retry_status or 'not written'}; a retry must name an uncertain or failed call (§5.6)")
+        over = self._limit_broken(tool, args, mandate or self.standing, skip=(retry_of or {}).get("action_id"))
+        if over:
+            return self.refuse(tool, args, mandate=mandate, rule="G2", reason=over, tool_call_id=tool_call_id, run=run)
 
         decision: GateDecision | None = None
         checks: list[dict[str, Any]] = []
@@ -747,6 +779,8 @@ class Engine:
         })
         if self.log is not None:
             rec = self.log.append(rec)
+        if allow:
+            self._spent[rec["actions"][0]["action_id"]] = (tool, dict(args))
         if self.otel:
             self._annotate_current_span(rec)
         return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation, dec,
@@ -806,6 +840,8 @@ class Engine:
             raise ValueError("only a call that was allowed to run has an outcome (§6)")
         rec = outcome_record(decision.record, status=status, output=output, error=error, **kw)
         self._outcomes[rec["outcomes"][0]["of"]["action_id"]] = status
+        if status in ("failed", "not_run"):  # it took no effect, so it spends nothing (§8.5; uncertain calls count)
+            self._spent.pop(rec["outcomes"][0]["of"]["action_id"], None)
         return self.log.append(rec) if self.log is not None else rec
 
 
