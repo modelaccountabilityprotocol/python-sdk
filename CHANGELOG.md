@@ -1,10 +1,10 @@
 # Changelog
 
-## 0.2.0
+## 0.2.0 (December 30, 2026)
 
-Released with MAP 0.2 (map tag `v0.2`). Writes MAP 0.2 records; conformance level 1 (one agent, sequential calls), the record-only profile, and the tool service's own check. Schemas and fixtures pinned from map `schemas/0.2` and `fixtures/0.2` (`schema/PINNED.json`; the folders were `draft` in the alphas). Breaking since 0.2.0a2: the experiments' helpers left the core (below); the default record role is `accountable`.
+Released with MAP 0.2 (map tag `v0.2`, `53cd1e0`). Writes MAP 0.2 records; conformance level 1 (one agent, sequential calls), the record-only profile, and the tool service's own check. Schemas and fixtures pinned from map `schemas/0.2` and `fixtures/0.2` (`schema/PINNED.json`; the folders were `draft` in the alphas). Breaking since 0.2.0a2: the experiments' helpers left the core (below); the default record role is `accountable`.
 
-Built against map's 0.2 release candidate (`feat/0.2-freeze`: `13f4ac3`, `ff4d2d3` Dec 29, `2fc15a0`, `e28cebe` and `a8a10f0` Dec 30), re-pinned at each.
+Built against map's 0.2 release candidate (`feat/0.2-freeze`: `13f4ac3`, `ff4d2d3` Dec 29, `2fc15a0`, `e28cebe` and `a8a10f0` Dec 30), re-pinned at each; pinned at the `v0.2` tag (`53cd1e0`) for the release.
 
 - **Replay of the MAP-Action preview records** (Dec 30): `tests/replay/` checks in CI that the preview records (`0.2-draft`) the SDK's tests write are unchanged against a committed baseline, apart from the per-run fields listed in `compare.PER_RUN`; the experiments' records are replayed with the same tools (RELEASE.md, step 3).
 - **Exporter integration self-contained** (Dec 30): the exporter integration now carries its own binding document, the schemas its inputs use and its input checks, and no longer needs map-validate (which checks MAP 0.2 only from 0.2.0). Its `ct` extra installs `jsonschema`.
