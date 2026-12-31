@@ -18,9 +18,9 @@ RECORD = json.loads((FIX / "sentence-level.json").read_text("utf-8"))
 
 
 def validate(doc, kind=None):
-    """map-validate is optional here; tests that need it skip without it."""
-    mv = pytest.importorskip("map_validate")
-    return mv.validate(doc, kind)
+    """The integration's own input checks (binding/schemas, moved from map-validate 0.1 on Dec 30, 2026)."""
+    from mactp.integrations.content_telemetry.checks import validate as check
+    return check(doc, kind)
 OPTS = ViewOptions(agent_id="agent.example.com", record_base_url="https://records.example.com/r/")
 
 
@@ -47,8 +47,8 @@ def test_derived_measurements_are_valid_events():
     ms = derive_measurements(RECORD, record_ref(RECORD, OPTS.record_base_url), cited)
     assert {m["type"] for m in ms} == {"output_scored", "content_attributed", "content_contested",
                                        "citation_verified"}
-    mv = pytest.importorskip("map_validate")  # optional: check the derived events against map-validate
-    assert mv.validate_stream(EVENTS + ms) == []
+    from mactp.integrations.content_telemetry.checks import validate_stream
+    assert validate_stream(EVENTS + ms) == []
     shares = sum(m["data"]["share"] for m in ms if m["type"] == "content_attributed")
     assert shares <= 1 + 1e-3
 
@@ -239,7 +239,6 @@ def test_cli_view(tmp_path, capsys):
 
 
 def test_cli_rejects_invalid_input(tmp_path):
-    pytest.importorskip("map_validate")  # input checks need map-validate
     bad = FIX / "dangling-presentation-ref.jsonl"
     assert spur_main(["view", "--events", str(bad), "--out", str(tmp_path)]) == 1
 

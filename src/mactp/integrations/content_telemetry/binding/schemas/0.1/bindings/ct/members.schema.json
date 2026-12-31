@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/0.1/bindings/ct/members.schema.json",
+  "title": "MAP binding members for Content Telemetry 1.0 (bindings.ct)",
+  "description": "Schemas for the bindings.ct member on MAP records, sources, evidence edges and events. These carry only values that exist because of Content Telemetry (CT) and have no meaning in MAP-Core. See bindings/content-telemetry/README.md.",
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "privacyLevel": { "enum": ["full", "summary", "intent", "minimal"] },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "privacy_level": {
+          "$ref": "#/$defs/privacyLevel",
+          "description": "CT privacy level of the turn this record scores. At intent or minimal the record MUST be in redacted form (MAP-CT-PRIVACY)."
+        },
+        "session_id": {
+          "$ref": "#/$defs/uuid",
+          "description": "CT session_id, when it differs from the derived value (see README, Identifiers)."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "content_telemetry_id": {
+          "$ref": "#/$defs/uuid",
+          "description": "Value of the Content-Telemetry-ID header on the retrieval, for joining origin/edge events."
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "citation_event_id": {
+          "$ref": "#/$defs/uuid",
+          "description": "id of a CT content_cited event emitted independently of MAP, when it is not the derived value of citation_ref."
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "content_telemetry_id": { "$ref": "#/$defs/uuid" },
+        "event_id": {
+          "$ref": "#/$defs/uuid",
+          "description": "CT event id, when it is not the derived value of event_id."
+        },
+        "url_verified": { "type": "boolean", "description": "CT content_cited.data.url_verified." },
+        "ctx_token": { "type": "string", "pattern": "^ct_[A-Za-z0-9_-]{16,240}$" }
+      }
+    }
+  }
+}

@@ -150,7 +150,7 @@ mactp audit RUN_FOLDER                            # run folders: records, mandat
 | `mactp.server` | The checking side (the Verifier) | `gate` (the rule check), `verifier.llm` (the model-backed text check), `engine` (`Engine`: authenticate → rule check → text check → validation → ask or escalate → record) |
 | `mactp.client` | The checked side | `Run` (the client's handle on one accountable run; talks to any `Decider`) |
 | `mactp.service` | The tool service's own check | `ServiceCheck` (spec §5.9), `to_meta` (MCP `_meta`, §15.3) |
-| `mactp.integrations` | One adapter per host, and the experiments' helpers | `agentdojo` (also AgentDyn), `content_telemetry` (export to Content Telemetry 1.0, `mactp-ct`), `experiments` (model-written task mandates, the task contract, `DenyAll` / `ApproveAll` / `SimulatedPrincipal`; not API) |
+| `mactp.integrations` | One adapter per host, and the experiments' helpers | `agentdojo` (also AgentDyn), exporters (each documented in its own folder), `experiments` (model-written task mandates, the task contract, `DenyAll` / `ApproveAll` / `SimulatedPrincipal`; not API) |
 | `mactp.llm` | Model clients | JSON completion for the Verifier; `ModelSpec(..., complete=fn)` for any model; `ModelSpec.family` for the different-family rule |
 
 Import rule (role separation): `shared` imports no role; `server` never imports `client`; `client` never imports `server`. The package boundary is the trust boundary (tested in `tests/test_core.py`).

@@ -1,6 +1,6 @@
 {
   "source": "map schemas/0.2",
-  "commit": "e28cebe55bcec58038f05cc3329e1d1bb3a875fe",
+  "commit": "a8a10f0ecd7b76f7e4763b39eb561938a1e2ee03",
   "files": {
     "record.schema.json": "sha256:8bfb9e33f4cdb106f38a89c164f596a0061da3ab658a7e21ec30f527992cac1b",
     "mandate.schema.json": "sha256:86b17622b209aa3ea94df0be8e6de16abccdc30317e0eeecb734c1e169f62a50",

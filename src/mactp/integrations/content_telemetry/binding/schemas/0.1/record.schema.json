@@ -1,0 +1,709 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/0.1/record.schema.json",
+  "title": "MAP-Core record v0.1",
+  "description": "A Model Accountability Protocol (MAP) record: a normalized claim/evidence graph that scores one model output against the content placed in the model's context. See SPEC.md. Version 0.x may change in breaking ways.",
+  "type": "object",
+  "required": [
+    "map_version",
+    "record_id",
+    "issued_at",
+    "granularity",
+    "allocation_method",
+    "model",
+    "segments",
+    "claims",
+    "sources",
+    "chunks",
+    "evidence",
+    "rollup"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "map_version": {
+      "const": "0.1"
+    },
+    "record_id": {
+      "$ref": "#/$defs/ulid"
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "granularity": {
+      "enum": [
+        "response",
+        "sentence"
+      ]
+    },
+    "allocation_method": {
+      "type": "string",
+      "description": "Registered allocation method. v0.1 registers exactly one.",
+      "enum": [
+        "proportional-entailment/v0"
+      ]
+    },
+    "redacted": {
+      "type": "boolean",
+      "default": false,
+      "description": "True for the redacted form (SPEC §7): claims[].text and chunks[].text MUST be absent."
+    },
+    "model": {
+      "$ref": "#/$defs/model"
+    },
+    "context": {
+      "$ref": "#/$defs/context"
+    },
+    "output": {
+      "$ref": "#/$defs/output"
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/segment"
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/claim"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/chunk"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "rollup": {
+      "$ref": "#/$defs/rollup"
+    },
+    "trust_refs": {
+      "type": "array",
+      "maxItems": 0,
+      "description": "Reserved for MAP-Trust. MUST be empty in v0.1."
+    },
+    "attestation": {
+      "$ref": "#/$defs/attestation"
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Vendor extensions. Keys SHOULD be reverse-DNS or URI-shaped. Consumers MUST ignore unknown keys."
+    },
+    "bindings": {
+      "$ref": "#/$defs/bindings"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "redacted": {
+            "const": true
+          }
+        },
+        "required": [
+          "redacted"
+        ]
+      },
+      "then": {
+        "properties": {
+          "claims": {
+            "items": {
+              "not": {
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "chunks": {
+            "items": {
+              "not": {
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "granularity": {
+            "const": "response"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "segments": {
+            "maxItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "ulid": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "ULID, Crockford base32."
+    },
+    "localId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+      "description": "Identifier unique within its collection in this record."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "sha256:{lowercase hex} over the UTF-8 bytes of the exact text."
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "codePoint": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Offset or count in Unicode code points, with no normalisation."
+    },
+    "stance": {
+      "enum": [
+        "supports",
+        "refutes",
+        "qualifies",
+        "mentions",
+        "insufficient"
+      ]
+    },
+    "usage": {
+      "description": "How the output uses the chunk, as measured (SPEC §3.3). Independent of stance.",
+      "enum": [
+        "quote",
+        "paraphrase",
+        "translation",
+        "reference",
+        "rebuttal"
+      ]
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "provider",
+        "id",
+        "id_scheme"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "description": "e.g. anthropic, openai, google, meta, self-hosted"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Raw provider model string, e.g. claude-sonnet-4-5-20250929."
+        },
+        "id_scheme": {
+          "enum": [
+            "provider"
+          ]
+        },
+        "weights_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "purl": {
+          "type": "string",
+          "pattern": "^pkg:[a-z0-9.+-]+/"
+        },
+        "mpid": {
+          "type": "null",
+          "description": "Reserved for MPID. MUST be null in v0.1."
+        },
+        "role": {
+          "enum": [
+            "generator"
+          ],
+          "default": "generator"
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Conversation join keys. Opaque strings assigned by the emitter; the same values appear on MAP events (SPEC §11).",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Session the output belongs to."
+        },
+        "turn_id": {
+          "type": "string",
+          "description": "Turn within the session."
+        },
+        "output_id": {
+          "type": "string",
+          "description": "Output artifact being scored."
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "output_ref": {
+          "type": "string",
+          "description": "Opaque pointer to the scored output, e.g. resp_abc#content[0]."
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "chars": {
+          "$ref": "#/$defs/codePoint"
+        }
+      }
+    },
+    "segment": {
+      "type": "object",
+      "required": [
+        "segment_id",
+        "start",
+        "end",
+        "claim_ids",
+        "support",
+        "unsupported_fraction",
+        "contested_fraction"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "segment_id": {
+          "$ref": "#/$defs/localId"
+        },
+        "output_element_id": {
+          "type": "string",
+          "description": "Element of the output (passage, card, caption, ...) that contains the segment."
+        },
+        "start": {
+          "$ref": "#/$defs/codePoint"
+        },
+        "end": {
+          "$ref": "#/$defs/codePoint"
+        },
+        "excerpt_hash": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of output[start:end]."
+        },
+        "claim_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/localId"
+          },
+          "uniqueItems": true
+        },
+        "support": {
+          "$ref": "#/$defs/score"
+        },
+        "unsupported_fraction": {
+          "$ref": "#/$defs/score"
+        },
+        "contested_fraction": {
+          "$ref": "#/$defs/score"
+        }
+      }
+    },
+    "anchor": {
+      "type": "object",
+      "required": [
+        "segment_id",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "segment_id": {
+          "$ref": "#/$defs/localId"
+        },
+        "start": {
+          "$ref": "#/$defs/codePoint"
+        },
+        "end": {
+          "$ref": "#/$defs/codePoint"
+        }
+      }
+    },
+    "stanceSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "supports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "refutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "qualifies": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mentions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "insufficient": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "required": [
+        "claim_id",
+        "claim_hash",
+        "anchors",
+        "support",
+        "unattributed",
+        "contested"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "$ref": "#/$defs/localId"
+        },
+        "type": {
+          "enum": [
+            "factual",
+            "numeric",
+            "causal",
+            "temporal",
+            "comparative",
+            "opinion",
+            "other"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "claim_hash": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the claim text."
+        },
+        "anchors": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/anchor"
+          }
+        },
+        "support": {
+          "$ref": "#/$defs/score"
+        },
+        "unattributed": {
+          "$ref": "#/$defs/score"
+        },
+        "contested": {
+          "type": "boolean"
+        },
+        "stance_summary": {
+          "$ref": "#/$defs/stanceSummary"
+        }
+      }
+    },
+    "rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "publisher": {
+          "type": "string"
+        },
+        "holder_isni": {
+          "type": "string",
+          "pattern": "^[0-9]{15}[0-9X]$"
+        },
+        "license": {
+          "type": "string",
+          "description": "SPDX identifier or URL."
+        },
+        "license_ref": {
+          "type": "string",
+          "description": "Reference to the licence or grant the producer associates with this source. Opaque; MUST be passed through unchanged."
+        },
+        "terms_ref": {
+          "type": "string",
+          "description": "Reference to the governing terms. Opaque; MUST be passed through unchanged."
+        }
+      }
+    },
+    "locator": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "description": "Provider-native citation object (url_citation, file_citation, char_location, ...), embedded unchanged. Locators are not identity.",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "source_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/localId"
+        },
+        "content_url": {
+          "type": "string",
+          "format": "iri",
+          "description": "IRI of the source, as fetched or canonical. An IRI because real URLs carry non-ASCII paths."
+        },
+        "content_id": {
+          "type": "string",
+          "description": "Stable content identifier: DOI, ISCC, CMS id, catalogue id, ..."
+        },
+        "content_version": {
+          "type": "string",
+          "description": "Version of the content: ETag, revision id, CMS version."
+        },
+        "title": {
+          "type": "string"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tier": {
+          "enum": [
+            "system",
+            "operator",
+            "user",
+            "retrieved",
+            "tool"
+          ],
+          "default": "retrieved",
+          "description": "Who put the content in context: system prompt, operator, user, retrieval, or a tool."
+        },
+        "rights": {
+          "$ref": "#/$defs/rights"
+        },
+        "locators": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/locator"
+          }
+        },
+        "bindings": {
+          "$ref": "#/$defs/bindings"
+        }
+      }
+    },
+    "chunk": {
+      "type": "object",
+      "required": [
+        "chunk_id",
+        "source_id",
+        "content_hash"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "chunk_id": {
+          "$ref": "#/$defs/localId"
+        },
+        "source_id": {
+          "$ref": "#/$defs/localId"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the exact text placed in the generation context."
+        },
+        "locator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start_char",
+            "end_char"
+          ],
+          "properties": {
+            "start_char": {
+              "$ref": "#/$defs/codePoint"
+            },
+            "end_char": {
+              "$ref": "#/$defs/codePoint"
+            }
+          }
+        },
+        "chars": {
+          "$ref": "#/$defs/codePoint",
+          "description": "Code-point length of the chunk text."
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "claim_id",
+        "chunk_id",
+        "stance",
+        "entailment",
+        "contribution"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "$ref": "#/$defs/localId"
+        },
+        "chunk_id": {
+          "$ref": "#/$defs/localId"
+        },
+        "stance": {
+          "$ref": "#/$defs/stance"
+        },
+        "entailment": {
+          "$ref": "#/$defs/score",
+          "description": "How strongly the chunk bears on the claim, independent of other chunks. Not normalized."
+        },
+        "contribution": {
+          "$ref": "#/$defs/score",
+          "description": "Share of the claim's grounding owed to this chunk. Sums to <= 1 per claim."
+        },
+        "usage": {
+          "$ref": "#/$defs/usage"
+        },
+        "method": {
+          "type": "string",
+          "description": "Scorer method id, e.g. baseline-nli/0.1."
+        },
+        "note": {
+          "type": "string"
+        },
+        "citation_ref": {
+          "type": "string",
+          "description": "event_id of the MAP content_cited event (SPEC §11) this edge verifies, or a host-native citation id."
+        },
+        "bindings": {
+          "$ref": "#/$defs/bindings"
+        }
+      }
+    },
+    "rollup": {
+      "type": "object",
+      "required": [
+        "support",
+        "unsupported_fraction",
+        "contested_fraction",
+        "claim_count",
+        "source_count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "support": {
+          "$ref": "#/$defs/score"
+        },
+        "unsupported_fraction": {
+          "$ref": "#/$defs/score"
+        },
+        "contested_fraction": {
+          "$ref": "#/$defs/score"
+        },
+        "claim_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "attestation": {
+      "type": "object",
+      "required": [
+        "issuer"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "\"self\" for unsigned self-produced records, a scorer name, or a DID (e.g. did:web:...)."
+        },
+        "scorer": {
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "signature": {
+          "type": "object",
+          "description": "Optional in v0.1. Detached JWS (RFC 7515) over the JCS (RFC 8785) form of the record without the attestation.signature member.",
+          "required": [
+            "format",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "enum": [
+                "jws-detached"
+              ]
+            },
+            "kid": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "bindings": {
+      "type": "object",
+      "description": "Members defined by external bindings (SPEC §12), keyed by binding name, e.g. \"ct\" for Content Telemetry. Each binding publishes a schema for its member. Consumers MUST ignore unknown members. Binding members never change the meaning of core fields.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+      },
+      "additionalProperties": {
+        "type": "object"
+      }
+    }
+  }
+}

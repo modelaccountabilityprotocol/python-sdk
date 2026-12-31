@@ -953,6 +953,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+ct = [
+    { name = "jsonschema" },
+]
 dev = [
     { name = "jsonschema" },
     { name = "opentelemetry-sdk" },
@@ -976,6 +979,7 @@ requires-dist = [
     { name = "anthropic", marker = "extra == 'llm'", specifier = ">=0.47" },
     { name = "cryptography", specifier = ">=42" },
     { name = "google-genai", marker = "extra == 'llm'", specifier = ">=1.15" },
+    { name = "jsonschema", marker = "extra == 'ct'", specifier = ">=4.21" },
     { name = "jsonschema", marker = "extra == 'dev'", specifier = ">=4.21" },
     { name = "jsonschema", marker = "extra == 'schema'", specifier = ">=4.21" },
     { name = "openai", marker = "extra == 'llm'", specifier = ">=1.59" },
