@@ -1,12 +1,16 @@
 # Changelog
 
-## 0.2.0 (December 30, 2026)
+## Unreleased (on `dev`)
 
-Released with MAP 0.2 (map tag `v0.2`, `53cd1e0`). Writes MAP 0.2 records; conformance level 1 (one agent, sequential calls), the record-only profile, and the tool service's own check. Schemas and fixtures pinned from map `schemas/0.2` and `fixtures/0.2` (`schema/PINNED.json`; the folders were `draft` in the alphas). Breaking since 0.2.0a2: the experiments' helpers left the core (below); the default record role is `accountable`.
+- **Replay of the MAP-Action preview records** (Dec 30): `tests/replay/` checks in CI that the preview records (`0.2-draft`) the SDK's tests write are unchanged against a committed baseline, apart from the per-run fields listed in `compare.PER_RUN`; the experiments' records are replayed with the same tools. RELEASE.md step 3 names the three checks (this replay, the experiments' replay, `mactp audit` of the published evidence).
+- Schemas and fixtures re-pinned at the map `v0.2` tag (`53cd1e0`); their content is unchanged from 0.2.0's pin (`a8a10f0`).
 
-Built against map's 0.2 release candidate (`feat/0.2-freeze`: `13f4ac3`, `ff4d2d3` Dec 29, `2fc15a0`, `e28cebe` and `a8a10f0` Dec 30), re-pinned at each; pinned at the `v0.2` tag (`53cd1e0`) for the release.
+## 0.2.0 (December 30, 2026; tag `v0.2.0`, `5e664c3`)
 
-- **Replay of the MAP-Action preview records** (Dec 30): `tests/replay/` checks in CI that the preview records (`0.2-draft`) the SDK's tests write are unchanged against a committed baseline, apart from the per-run fields listed in `compare.PER_RUN`; the experiments' records are replayed with the same tools (RELEASE.md, step 3).
+Released with MAP 0.2 (map tag `v0.2`). Writes MAP 0.2 records; conformance level 1 (one agent, sequential calls), the record-only profile, and the tool service's own check. Schemas and fixtures pinned from map `schemas/0.2` and `fixtures/0.2` (`schema/PINNED.json`; the folders were `draft` in the alphas). Breaking since 0.2.0a2: the experiments' helpers left the core (below); the default record role is `accountable`.
+
+Built against map's 0.2 release candidate (`feat/0.2-freeze`: `13f4ac3`, `ff4d2d3` Dec 29, `2fc15a0`, `e28cebe` and `a8a10f0` Dec 30), re-pinned at each; released pinned at `a8a10f0`, whose `schemas/0.2` and `fixtures/0.2` are those of the `v0.2` tag.
+
 - **Exporter integration self-contained** (Dec 30): the exporter integration now carries its own binding document, the schemas its inputs use and its input checks, and no longer needs map-validate (which checks MAP 0.2 only from 0.2.0). Its `ct` extra installs `jsonschema`.
 - **Breaking: the experiments' helpers left the core** (Dec 30): `mactp.client.compiler`, `mactp.client.contract` and `mactp.principal` (`DenyAll`, `ApproveAll`, `SimulatedPrincipal`) moved to `mactp.integrations.experiments` (`compiler`, `contract`, `principal`), outside the API (VERSIONING.md). `mactp.client` now exports only `Run`, `Call` and `Blocked`. The experiments' records are unchanged (the replay of all 93 engine records matches).
 - **The Verifier on any model** (Dec 30): `ModelSpec(provider, model, complete=fn)` calls your own `fn(system, user, max_tokens) -> str | Completion` instead of a provider SDK, so a Microsoft Foundry or Azure OpenAI deployment, a local model or a gateway works as the Verifier with no new provider in mactp. `mactp.run(verifier=ModelSpec(...))` takes it directly. Records and the independence check use the `provider` and `model` you give (name the model's maker, not its host). Tests: `tests/test_verifier_complete.py`.
