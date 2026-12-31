@@ -1,0 +1,14 @@
+# The examples: a uv workspace member, not published. Framework and benchmark dependencies that an example
+# needs go here, never in the SDK's own pyproject.toml.
+[project]
+name = "mactp-examples"
+version = "0.0.0"
+description = "Runnable examples for mactp, checked in CI"
+requires-python = ">=3.10"
+dependencies = ["mactp"]
+
+[tool.uv.sources]
+mactp = { workspace = true }
+
+[tool.uv]
+package = false

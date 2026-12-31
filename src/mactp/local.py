@@ -50,12 +50,14 @@ def _signer(key: Signer | str | Path | None) -> Signer | None:
 
 
 def _verifier(v: Any):
-    if v is None or not isinstance(v, str):
-        return v
     from .llm import ModelSpec
     from .server.verifier.llm import Verifier
 
-    return Verifier(ModelSpec.parse(v), mode="mandate", escalate=True)
+    if isinstance(v, str):
+        v = ModelSpec.parse(v)
+    if isinstance(v, ModelSpec):  # a provider spec, or any model through its own complete() (Dec 30)
+        return Verifier(v, mode="mandate", escalate=True)
+    return v
 
 
 def run(
@@ -75,6 +77,9 @@ def run(
     run_id: str | None = None,
     min_level: dict[str, int] | None = None,
     receipt: Any = None,
+    checkpoint: Any = None,
+    roles: Any = None,
+    redaction: Any = None,
 ) -> Run:
     """A started ``Run`` for ``request`` under ``mandate``.
 
@@ -86,12 +91,20 @@ def run(
     is verified against it. With ``pubkey`` only: the mandate must already be signed by that key. With
     neither there is nothing to authenticate the mandate, which blocks every call; that is an error here.
 
-    ``verifier``: a model spec string (``"openai:gpt-4.1"``) or a Verifier; ``None`` for rules only, in which
+    ``verifier``: a model spec string (``"openai:gpt-4.1"``), a ``ModelSpec`` (with ``complete=`` for any other
+    model, e.g. a Foundry deployment: ``ModelSpec("openai", "gpt-4.1", complete=fn)``) or a Verifier; ``None`` for rules only, in which
     case a call no grant covers escalates. ``ask``: the principal; ``escalate``: the calling agent, asked
     first for an escalation (§8.7). ``log``: a path or ``RecordLog``; ``None`` keeps records in memory only.
 
     ``receipt``: called with the run's receipt when the run is closed (``run.close()``, or leaving a ``with``
     block): hand it to the principal or a witness, someone other than the log's writer (§7.4).
+    ``checkpoint``: called with a receipt of the log so far after every allowed consequential or irreversible call
+    (§7.5); required delivery is set by the standing mandate (``record.checkpoint: required``).
+    ``redaction``: a ``mactp.shared.redaction.Redaction``: what records write inline (§4.6), e.g.
+    ``Redaction(arguments={"iban"})``; the standing mandate's ``record.omit`` can only add to it.
+    ``roles``: a ``RoleMap``: the agent this run is for (its id, role and model) and the Verifier that checks it
+    (written as ``authorization.by``). Without one, the run's agent is ``agent_id`` holding Accountable and
+    Responsible together, and no Verifier is named.
     """
     m = _mandate(mandate)
     st = _mandate(standing) if standing is not None else (m if m.kind == "standing" else None)
@@ -108,6 +121,14 @@ def run(
         raise ValueError("nothing authenticates the mandate: pass key= (to sign it) or pubkey= (if it is signed)")
     if not verify(m, pubkey):
         raise ValueError("the mandate's signature does not verify with this key")
+    agent_role, embodiment, verifier_by = "accountable", "agent", None
+    if roles is not None:
+        roles.check_mandate(m)
+        who = roles.responsible
+        agent_id, agent_role, embodiment = who.agent_id, who.record_role, who.embodiment
+        verifier_by = roles.verifier_by
+        if doer_model == "unknown" and who.model:
+            doer_model = who.model
     engine = Engine(
         standing=st,
         gate=Gate(),
@@ -119,10 +140,47 @@ def run(
         log=RecordLog(log) if isinstance(log, (str, Path)) else log,
         doer_model=doer_model,
         agent_id=agent_id,
+        agent_role=agent_role,
+        embodiment=embodiment,
+        verifier_by=verifier_by,
+        redaction=redaction,
         run_id=run_id,
         min_level=min_level,
     )
-    return Run(engine, receipt=receipt).start(request, m, run_id=run_id)
+    if isinstance(log, (str, Path)):
+        _save_audit_files(Path(log).parent, request, st, m, pubkey)
+    return Run(engine, receipt=receipt, checkpoint=checkpoint, roles=roles).start(request, m, run_id=run_id)
+
+
+def _save_audit_files(folder: Path, request: str, standing: Mandate, mandate: Mandate, pubkey: bytes) -> None:
+    """Beside the log: the signed mandate(s) the records cite (``mandates.jsonl``) and the public key that signed
+    them (``keys.json``), so ``mactp audit FOLDER`` can check every ``mandate_ref`` without the agent (0.2.0).
+    Lines already there are kept (a resumed run); never the private key."""
+    import json
+
+    from .shared.signing import jwk_thumbprint, public_jwk
+
+    folder.mkdir(parents=True, exist_ok=True)
+    mpath = folder / "mandates.jsonl"
+    have = set()
+    if mpath.exists():
+        have = {json.loads(x).get("mandate_ref") for x in mpath.read_text().splitlines() if x.strip()}
+    with mpath.open("a") as f:
+        for ev, md in (("standing", standing), ("task", mandate)):
+            if md.signature is None or md.ref in have:
+                continue
+            have.add(md.ref)
+            f.write(json.dumps({"event": ev, "request": request, "standing_id": standing.id,
+                                "mandate_ref": md.ref, "mandate": md.to_dict()}, ensure_ascii=False) + "\n")
+    kpath = folder / "keys.json"
+    doc = json.loads(kpath.read_text()) if kpath.exists() else {
+        "note": "Public keys that signed the mandates in this folder. Private keys are never saved.", "keys": {}}
+    jwk = public_jwk(pubkey)
+    kid = jwk_thumbprint(jwk)
+    if kid not in doc.setdefault("keys", {}):
+        doc["keys"][kid] = {"alg": "EdDSA", "jwk": jwk, "signer": (mandate.signature or {}).get("signer"),
+                            "level": (mandate.signature or {}).get("level", 1)}
+        kpath.write_text(json.dumps(doc, indent=1) + "\n")
 
 
 __all__ = ["run"]

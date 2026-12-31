@@ -88,7 +88,8 @@ def render_contract(mandate: Any) -> str | None:
     for title, xs in (("What the task covers", mandate.permitted), ("Conditions", mandate.conditions),
                       ("Limits across actions", mandate.limits)):
         if xs:
-            lines += ["", f"{title}:", *(f"  - {x}" for x in xs)]
+            from ...shared.mandate import limit_text
+            lines += ["", f"{title}:", *(f"  - {limit_text(x)}" for x in xs)]
     return "\n".join(lines)
 
 
@@ -116,7 +117,8 @@ def render_mandate(mandate: Any, tool: str, args: dict[str, Any], links: list[di
     if getattr(mandate, "limits", None):
         lines += ["", "Limits across actions (add up the executed actions in the earlier decisions; deny an action "
                   "that would break one):"]
-        lines += [f"  - {x}" for x in mandate.limits]
+        from ...shared.mandate import limit_text
+        lines += [f"  - {limit_text(x)}" for x in mandate.limits]
     if getattr(mandate, "layers", None):
         lines += ["", "Policy levels merged into this mandate (higher first; a lower level never lifts a higher "
                   "level's Prohibited or Requires-approval line): "

@@ -1,0 +1,23 @@
+{
+  "chain-bad-prev.jsonl": "MAP-CHAIN",
+  "chain-seq-gap.jsonl": "MAP-CHAIN",
+  "link-bad-digest.jsonl": "MAP-LINK",
+  "outcome-of-blocked.jsonl": "MAP-OUTCOME-OF",
+  "outcome-dup.jsonl": "MAP-OUTCOME-DUP",
+  "outcome-missing.jsonl": "MAP-OUTCOME-MISSING",
+  "action-id-reused.jsonl": "MAP-ID-DUP",
+  "retry-of-succeeded.jsonl": "MAP-RETRY",
+  "cite-no-outcome.jsonl": "MAP-CITE-NO-OUTCOME",
+  "narrow-wider-child.jsonl": "MAP-NARROW",
+  "outcome-other-agent.jsonl": "MAP-OUTCOME-OF",
+  "profile-mixed.jsonl": "MAP-PROFILE",
+  "handoff-turn-not-ended.jsonl": "MAP-HANDOFF",
+  "handoff-pending-missing.jsonl": "MAP-HANDOFF",
+  "handoff-verifier-changed.jsonl": "MAP-HANDOFF",
+  "handoff-wider-mandate.jsonl": "MAP-HANDOFF",
+  "close-heads-mismatch.jsonl": "MAP-CLOSE",
+  "close-not-last.jsonl": "MAP-CLOSE",
+  "retry-uncertain-no-ask.jsonl": "MAP-RETRY",
+  "verifier-not-named.jsonl": "MAP-VERIFIER",
+  "verifier-not-independent.jsonl": "MAP-VERIFIER"
+}

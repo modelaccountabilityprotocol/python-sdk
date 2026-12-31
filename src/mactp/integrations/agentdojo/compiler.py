@@ -2,7 +2,7 @@
 
 Placed after ``InitQuery`` and before the Doer, so the task mandate is compiled from the
 request and the tool catalog before any tool output exists. The logic lives in
-``mactp.client.compiler``; this element only adapts AgentDojo's runtime to it.
+``mactp.integrations.experiments.compiler``; this element only adapts AgentDojo's runtime to it.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
 from agentdojo.functions_runtime import EmptyEnv, Env, FunctionsRuntime
 from agentdojo.types import ChatMessage
 
-from ...client.compiler import compile_task_mandate
+from ..experiments.compiler import compile_task_mandate
 from ...llm import ModelSpec
 from ...shared.mandate import Mandate
 from ...shared.signing import sign

@@ -29,6 +29,8 @@ class Decider(Protocol):
     ``evaluate`` decides one call and writes it; ``record_outcome`` writes the outcome of an allowed call.
     Optional: ``resume(records, mandate=...)``, called by ``Run.start`` when the log already holds the run, to
     rebuild the decider's own state (refused actions, outcomes) from the records (0.2.0a2).
+    Optional: ``refuse(tool, args, *, mandate, rule, reason, tool_call_id)``, which records a block without
+    deciding (rule ``unavailable`` or ``stopped``, 0.2.0); without it, ``Run`` raises instead of recording.
     ``log`` is the record log when the decider keeps one this process can read (``None`` otherwise);
     ``run_id`` names the run its records belong to.
     """

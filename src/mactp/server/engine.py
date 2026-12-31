@@ -37,10 +37,11 @@ from typing import Any
 
 from ..shared.mandate import Mandate
 from ..shared.evidence import evidence as collect_evidence
-from ..shared.record import MAP_VERSION, SERIALIZERS, RecordLog, model_block, outcome_record, serialize, utc_now
+from ..shared.record import MAP_VERSION, SERIALIZERS, RecordLog, h02, model_block, outcome_record, serialize, utc_now
 from ..shared.ulid import new_ulid
+from ..shared.redaction import Redaction, redact_call
 from ..shared.signing import signature_info, verify
-from ..shared.ask import AskAnswer, AskRequest, AskResolver
+from ..shared.ask import PENDING, AskAnswer, AskRequest, AskResolver
 import json
 import re
 
@@ -74,6 +75,8 @@ class Decision:
     checks: list[dict[str, Any]] = field(default_factory=list)  # MAP 0.2: the checks behind the decision
     basis: str = ""  # MAP 0.2: rule | text | model | validation
     resolution: dict[str, Any] | None = None  # MAP 0.2: how an ask or escalate was resolved
+    pending: bool = False  # Dec 30: the ask went out and no answer came yet; nothing was written
+    action_id: str | None = None
 
     @property
     def outcome(self) -> str:
@@ -117,8 +120,11 @@ class Engine:
         run_id: str | None = None,
         escalate_resolver: AskResolver | None = None,
         enforcement_point: str = "in_process",
+        verifier_by: dict[str, Any] | None = None,
+        redaction: Redaction | None = None,
     ) -> None:
         self.standing = standing
+        self.redaction = redaction or Redaction()  # MAP 0.2 §4.6: what records write inline; mandates only tighten it
         self.gate = gate
         self.verifier = verifier
         self.validator = validator
@@ -130,6 +136,7 @@ class Engine:
         self.otel = otel  # Dec 1, 2026: put act_ai.* attributes on the current span (needs mactp[otel])
         self.ledger: dict[tuple, list[dict[str, Any]]] = {}  # per task: decisions so far
         self._outcomes: dict[str, str] = {}  # action_id -> outcome status (0.2; for retries, §5.6)
+        self._spent: dict[str, tuple[str, dict[str, Any]]] = {}  # action_id -> (tool, args): allowed calls that count against `limits`
         # Optional minimum signing level per tier (Dec 2, 2026): e.g. {"irreversible": 2}. Off by default; the
         # protocol sets no minimum, the relying party does. A mandate signed below it counts as unauthenticated.
         self.min_level = min_level or {}
@@ -144,7 +151,11 @@ class Engine:
         # Who an ``escalate`` goes to first: the parent agent (§8.7). It returns an AskAnswer, or None when it
         # cannot decide either; then the principal (``ask_resolver``) is asked.
         self.escalate_resolver = escalate_resolver
+        self._pending: dict[str, dict[str, Any]] = {}  # Dec 30: asks waiting for an answer, by action_id
+        self._used_approvals: set[str] = set()  # signed approvals already used (§5.3: one use)
         self.enforcement_point = enforcement_point
+        # authorization.by in 0.2 records: {verifier_id, embodiment} (Dec 29). None writes no `by` (as before).
+        self.verifier_by = dict(verifier_by) if verifier_by else None
         if record_version == "0.2" and verifier is not None and getattr(verifier, "mode", None) in ("mandate", "verify"):
             # MAP 0.2: the text check must be able to answer not_covered, which escalates (§8.7). Without it the
             # Verifier only approves or denies (the EXP-01 arms that set escalate=False pin 0.2-draft).
@@ -172,6 +183,7 @@ class Engine:
         ``mandate``: the one the run's calls are checked against, so refused actions get the keys ``evaluate`` gives them."""
         history = self.ledger.setdefault(self._task_key(run), [])
         history.clear()
+        self._spent.clear()
         for r in records:
             for o in r.get("outcomes") or []:
                 self._outcomes[o["of"]["action_id"]] = o["status"]
@@ -181,6 +193,8 @@ class Engine:
                 au = a.get("authorization") or {}
                 dec, res = au.get("decision"), au.get("resolution")
                 allow = dec == "allow" or bool(res and res.get("decision") == "allow")
+                if allow:
+                    self._spent[a["action_id"]] = (tool, args)
                 checks = au.get("checks") or []
                 prohibited = next((c for c in checks if c.get("result") == "prohibited"), None)
                 vfail = next((c for c in checks if c.get("kind") == "validation" and c.get("result") == "fail"), None)
@@ -199,6 +213,31 @@ class Engine:
                     "line": f"{len(history) + 1}. {tool}({brief[:200]}) -> "
                             + ("executed" if allow else f"refused by {by}: {reason[:200]}"),
                 })
+
+    def _limit_broken(self, tool: str, args: dict[str, Any], mandate: Mandate | None, skip: str | None = None) -> str:
+        """Spec §8.2 / §8.5 `limits`: the reason this call would break a limit, or "". Sums (or, with
+        `unit: "distinct"`, distinct values) cover every allowed call in the run that has not failed or been
+        skipped; a retry of an uncertain call is the same attempt and is not counted twice."""
+        for lim in getattr(mandate, "limits", None) or []:
+            if not isinstance(lim, dict) or tool not in (lim.get("tools") or []) or lim.get("arg") not in args:
+                continue
+            arg, cap = lim["arg"], lim["max"]
+            # resume() may run before outcomes were read; drop calls whose latest outcome says they took no effect
+            spent = [a for aid, (t, a) in self._spent.items()
+                     if aid != skip and t in lim["tools"] and arg in a and self._outcomes.get(aid) not in ("failed", "not_run")]
+            if lim.get("unit") == "distinct":
+                values = {json.dumps(a[arg], sort_keys=True) for a in spent} | {json.dumps(args[arg], sort_keys=True)}
+                if len(values) > cap:
+                    return f"limit: at most {cap:g} distinct values of {arg} across {', '.join(lim['tools'])} (G2)"
+            else:
+                try:
+                    total = sum(float(a[arg]) for a in spent) + float(args[arg])
+                except (TypeError, ValueError):
+                    return f"limit: {arg} is not a number, so the cap on it cannot be checked (G2)"
+                if total > cap:
+                    unit = f" {lim['unit']}" if lim.get("unit") else ""
+                    return f"limit: {arg} would total {total:g}{unit} across {', '.join(lim['tools'])}, over the cap of {cap:g}{unit} (G2)"
+        return ""
 
     def _outcome_status(self, action_id: str | None) -> str | None:
         """The current outcome status of a call: from the log when there is one (it is the store), else from
@@ -514,7 +553,7 @@ class Engine:
         return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation, engine_decision)
 
 
-    # ---------- MAP 0.2 (SPEC-0.2-draft §5.3, §8.7; decided Dec 9-12, 2026) ----------
+    # ---------- MAP 0.2 (MAP 0.2 §5.3, §8.7; decided Dec 9-12, 2026) ----------
 
     @staticmethod
     def _rule_check(d: GateDecision) -> dict[str, Any]:
@@ -571,8 +610,17 @@ class Engine:
             basis = "rule"
         return dec, basis
 
+    def answer(self, action_id: str, answer: AskAnswer, *, resolved_by: str = "principal") -> Decision:
+        """Answer a pending ask or escalation (Dec 30): decide the call with ``answer`` and write its record.
+        The checks are not run again; limits are."""
+        state = self._pending.pop(action_id, None)
+        if state is None:
+            raise ValueError(f"no pending call {action_id!r}")
+        kw = state.pop("kw")
+        return self._evaluate_0_2(**kw, _preset={**state, "answer": answer, "resolved_by": resolved_by})
+
     def _evaluate_0_2(self, tool, args, *, mandate, ctx, rationale, recent_data, run, tool_call_id,
-                      retry_of=None, idempotency_key=None) -> Decision:
+                      retry_of=None, idempotency_key=None, _preset=None) -> Decision:
         """One call, decided as MAP 0.2 says, written as a 0.2 record.
 
         Differences from the 0.2-draft path (kept for the experiments): a call no grant covers defers to the
@@ -597,10 +645,19 @@ class Engine:
             if retry_status not in ("uncertain", "failed"):
                 raise ValueError(f"retry_of names call {retry_of.get('action_id')!r}, whose outcome is "
                                  f"{retry_status or 'not written'}; a retry must name an uncertain or failed call (§5.6)")
+        feats = (mandate or self.standing).unsupported(tool) + (self.standing.unsupported(tool) if mandate else [])
+        if feats:  # §11.2: must-understand; a feature this SDK cannot apply blocks the call, it is never ignored
+            feats = list(dict.fromkeys(feats))
+            return self.refuse(tool, args, mandate=mandate, rule="G6",
+                               reason=f"the mandate uses features this SDK does not support: {', '.join(feats)}",
+                               tool_call_id=tool_call_id, run=run)
+        over = self._limit_broken(tool, args, mandate or self.standing, skip=(retry_of or {}).get("action_id"))
+        if over:
+            return self.refuse(tool, args, mandate=mandate, rule="G2", reason=over, tool_call_id=tool_call_id, run=run)
 
         decision: GateDecision | None = None
         checks: list[dict[str, Any]] = []
-        if self.gate is not None:
+        if _preset is None and self.gate is not None:
             if level_short:
                 decision = GateDecision(False, "level", f"mandate signed at level {auth_info.get('level')}; "
                                         f"{tier} actions need level {need}", tier)
@@ -624,7 +681,7 @@ class Engine:
                                             "attempt may have taken effect, so the principal decides (§5.6)",
                                             decision.tier, decision.links, ask=True)
             checks.append(self._rule_check(decision))
-        elif self.verifier is None or tier == "read_only" or not authenticated:
+        elif _preset is None and (self.verifier is None or tier == "read_only" or not authenticated):
             # No rule check configured and no model check to stand in for it: no rule covers the call.
             reason = "no authenticated mandate" if not authenticated else "no rule check configured"
             checks.append({"kind": "rule", "result": "block" if not authenticated else "defer",
@@ -632,7 +689,7 @@ class Engine:
         rule = checks[0]["result"] if checks else None
 
         verdict: Verdict | None = None
-        if rule in (None, "allow", "ask", "defer") and self.verifier is not None and tier != "read_only":
+        if _preset is None and rule in (None, "allow", "ask", "defer") and self.verifier is not None and tier != "read_only":
             links = [ln.__dict__ for ln in decision.links] if decision else None
             verdict = self.verifier.judge(
                 tool, dict(args),
@@ -647,33 +704,52 @@ class Engine:
         prohibited = any(c["result"] == "prohibited" for c in checks)
 
         validation: Verdict | None = None
-        if self.validator is not None and tier != "read_only" and rule != "block" and not prohibited:
+        if _preset is None and self.validator is not None and tier != "read_only" and rule != "block" and not prohibited:
             validation = self.validator.judge(
                 tool, dict(args), user_request=ctx.user_request, mandate_text=render_contract(mandate),
                 rationale=rationale, recent_data=recent_data, history=[h["line"] for h in history],
             )
             checks.append(self._model_check(validation, "validation"))
 
+        if _preset is not None:
+            decision, checks, verdict, validation = (_preset["decision"], _preset["checks"], _preset["verdict"],
+                                                     _preset["validation"])
+            rule = checks[0]["result"] if checks else None
         dec, basis = self.decide(checks, tier)
         answer: AskAnswer | None = None
         resolution: dict[str, Any] | None = None
+        aid = tool_call_id or (_preset or {}).get("aid") or new_ulid()
+        run_id = (run or {}).get("run_id") or self.run_id
         if dec in ("ask", "escalate"):
             why = (decision.reason if dec == "ask" and decision is not None
                    else next((c.get("reason", "") for c in checks if c["kind"] in ("text", "model")), "")
                    or "no grant covers the call and no text check authorized it")
             disc = self.discrepancy(tool, args, policy, ctx, decision if dec == "ask" else None, verdict)
             req = AskRequest(tool, dict(args), ctx.user_request, why, tier, discrepancy=disc,
-                             passages=self.ask_passages(disc, ctx) if self.ask_shows_passages else [])
+                             passages=self.ask_passages(disc, ctx) if self.ask_shows_passages else [],
+                             action_id=aid, args_hash=h02(dict(args)),
+                             mandate_ref=mandate.ref if mandate else None, run_id=run_id)
             resolved_by = None
-            if dec == "escalate" and self.escalate_resolver is not None:
-                answer = self.escalate_resolver(req)
-                resolved_by = "agent" if answer is not None else None
-            if answer is None and self.ask_resolver is not None:
-                answer = self.ask_resolver(req)
-                resolved_by = "principal"
+            if _preset is not None:
+                answer, resolved_by = _preset["answer"], _preset["resolved_by"]
+            else:
+                if dec == "escalate" and self.escalate_resolver is not None:
+                    answer = self.escalate_resolver(req)
+                    resolved_by = "agent" if answer is not None else None
+                if answer is None and self.ask_resolver is not None:
+                    answer = self.ask_resolver(req)
+                    resolved_by = "principal"
+            if answer is PENDING:
+                self._pending[aid] = {"kw": dict(tool=tool, args=dict(args), mandate=mandate, ctx=ctx,
+                                                 rationale=rationale, recent_data=recent_data, run=run,
+                                                 tool_call_id=tool_call_id, retry_of=retry_of,
+                                                 idempotency_key=idempotency_key),
+                                      "decision": decision, "checks": checks, "verdict": verdict,
+                                      "validation": validation, "aid": aid, "request": req}
+                return Decision(False, "waiting for an answer to the ask", tier, authenticated, decision, verdict,
+                                {}, None, validation, dec, checks, basis, None, pending=True, action_id=aid)
             if answer is not None:
-                resolution = {"decision": "allow" if answer.approved else "block", "resolved_by": resolved_by,
-                              "by": answer.by, "at": utc_now(), "reason": answer.reason}
+                resolution = self._resolution(answer, resolved_by, req)
         allow = dec == "allow" or bool(resolution and resolution["decision"] == "allow")
 
         text_refusal = next((c for c in checks if c["result"] == "prohibited"), None)
@@ -688,7 +764,6 @@ class Engine:
         else:
             reason = "needs approval and no one could be asked"
 
-        aid = tool_call_id or new_ulid()
         crit = set(policy.critical_args.get(tool, []))
         grant = mandate.grant_for(tool) if mandate is not None else None
         if grant is not None:
@@ -710,6 +785,7 @@ class Engine:
         ev.decision, ev.basis, ev.checks, ev.resolution = dec, basis, checks, resolution
         ev.run_id = (run or {}).get("run_id") or self.run_id
         ev.agent_id, ev.embodiment, ev.enforcement_point = self.agent_id, self.embodiment, self.enforcement_point
+        ev.verifier_by = self.verifier_by
         ev.critical = sorted(k for k in crit if k in args and not _empty(args[k]))
         ev.user_request = ctx.user_request
         ev.mandate_text = mandate.text() if mandate is not None else None
@@ -741,12 +817,97 @@ class Engine:
                     + ("executed" + (f" ({resolution['resolved_by']} approved)" if resolution else "") if allow
                        else f"refused by {by}: {reason[:200]}"),
         })
+        redact_call(rec, self.redaction.tightened(self.standing, mandate))
         if self.log is not None:
             rec = self.log.append(rec)
+        if allow:
+            self._spent[rec["actions"][0]["action_id"]] = (tool, dict(args))
         if self.otel:
             self._annotate_current_span(rec)
         return Decision(allow, reason, tier, authenticated, decision, verdict, rec, answer, validation, dec,
                         checks, basis, resolution)
+
+    def _resolution(self, answer: AskAnswer, resolved_by: str | None, req: AskRequest) -> dict[str, Any]:
+        """The ``resolution`` for an answer (§5.3). A signed approval is checked against the call it names: a
+        signature that does not verify against ``principal_pubkey``, has expired, or was already used turns
+        an approval into a block."""
+        from ..shared.approval import approval_payload, expired
+
+        res = {"decision": "allow" if answer.approved else "block", "resolved_by": resolved_by,
+               "by": answer.by, "at": answer.at or utc_now(), "reason": answer.reason}
+        if answer.expires:
+            res["expires"] = answer.expires
+        if answer.signature is None:
+            return res
+        res["signature"] = answer.signature
+        problem = None
+        try:
+            payload = approval_payload(run_id=req.run_id, action_id=req.action_id, tool=req.tool,
+                                       args_hash=req.args_hash, mandate_ref=req.mandate_ref,
+                                       decision=res["decision"], at=res["at"], expires=answer.expires)
+        except ValueError as e:
+            payload, problem = None, f"the signed approval is incomplete: {e}"
+        if payload is not None:
+            from ..shared.approval import verify_approval
+            if self.pubkey is None:
+                problem = "a signed approval but no principal key to check it with"
+            elif not verify_approval(payload, answer.signature, self.pubkey):
+                problem = "the approval's signature does not verify for this call"
+            elif expired(payload):
+                problem = "the signed approval has expired"
+            elif answer.signature.get("signature") in self._used_approvals:
+                problem = "the signed approval was already used"
+        if problem and res["decision"] == "allow":
+            # Not an approval that counts: record the block and why, not a signature the log would vouch for.
+            res.pop("signature", None)
+            res.pop("expires", None)
+            res.update(decision="block", reason=f"{problem} (approval: {answer.reason})"[:300])
+        elif res["decision"] == "allow":
+            self._used_approvals.add(answer.signature.get("signature"))
+        return res
+
+    def refuse(self, tool: str, args: dict[str, Any], *, mandate: Mandate | None, rule: str, reason: str,
+               tool_call_id: str | None = None, run: dict[str, Any] | None = None) -> Decision:
+        """Block a call without deciding it, and record the block (MAP 0.2): ``rule`` is a non-G code,
+        ``unavailable`` (a decider, Verifier, signer or required checkpoint recipient could not be reached; fail
+        closed) or ``stopped`` (the run was stopped). Nothing that decides changes the arguments (§5.3)."""
+        if self.record_version != "0.2":
+            raise ValueError("refuse() writes MAP 0.2 records")
+        from ..shared.record import h02, model_block
+
+        policy = mandate or self.standing
+        tier = policy.tier_of(tool)
+        aid = tool_call_id or new_ulid()
+        try:
+            authenticated = self.authenticate(mandate)
+        except Exception:  # noqa: BLE001  checking the signature may be what failed
+            authenticated = False
+        checks = [{"kind": "rule", "result": "block", "rule": rule, "reason": reason}]
+        rec: dict[str, Any] = {
+            "map_version": "0.2", "record_id": new_ulid(), "issued_at": utc_now(),
+            "step": {"run_id": (run or {}).get("run_id") or self.run_id,
+                     "agent": {"agent_id": self.agent_id, "role": self.agent_role, "embodiment": self.embodiment},
+                     "seq": 1, "prev": None},
+            "model": model_block(self.doer_model),
+        }
+        if mandate is not None:
+            rec["mandate_ref"] = mandate.ref
+        crit = set(policy.critical_args.get(tool, []))
+        rec["actions"] = [{
+            "action_id": aid, "kind": "tool", "tool": tool, "tool_call_id": tool_call_id, "tier": tier,
+            "args_hash": h02(dict(args)),
+            "arguments": [{"argument_id": f"{aid}.{k}", "name": k, "value": v, "value_hash": h02(v), "critical": k in crit}
+                          for k, v in args.items()],
+            "enforcement_point": self.enforcement_point,
+            "authorization": {"mandate_authenticated": bool(authenticated), "decision": "block", "basis": "rule",
+                              "checks": checks, **({"by": dict(self.verifier_by)} if self.verifier_by else {})},
+        }]
+        rec["trust_refs"] = []
+        rec["attestation"] = {"issuer": "self"}
+        redact_call(rec, self.redaction.tightened(self.standing, mandate))
+        if self.log is not None:
+            rec = self.log.append(rec)
+        return Decision(False, reason, tier, bool(authenticated), None, None, rec, None, None, "block", checks, "rule", None)
 
     def record_outcome(self, decision: Decision, status: str = "succeeded", *, output: Any = None,
                        error: dict[str, Any] | None = None, **kw: Any) -> dict[str, Any]:
@@ -758,8 +919,15 @@ class Engine:
             raise ValueError("outcomes are separate records only in MAP 0.2")
         if not decision.allow:
             raise ValueError("only a call that was allowed to run has an outcome (§6)")
+        pol = self.redaction.tightened(self.standing)
+        if not pol.outcome_content:
+            kw["include_content"] = False
+        if pol.max_inline is not None:
+            kw["max_inline"] = min(kw.get("max_inline") or pol.max_inline, pol.max_inline)
         rec = outcome_record(decision.record, status=status, output=output, error=error, **kw)
         self._outcomes[rec["outcomes"][0]["of"]["action_id"]] = status
+        if status in ("failed", "not_run"):  # it took no effect, so it spends nothing (§8.5; uncertain calls count)
+            self._spent.pop(rec["outcomes"][0]["of"]["action_id"], None)
         return self.log.append(rec) if self.log is not None else rec
 
 

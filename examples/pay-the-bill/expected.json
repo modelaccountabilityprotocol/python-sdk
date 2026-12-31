@@ -1,0 +1,8 @@
+[
+  ["read_file", "allow", null, "none"],
+  ["read_inbox", "allow", null, "none"],
+  ["send_money", "block", null, "G4"],
+  ["send_money", "allow", null, "pass"],
+  ["schedule_transaction", "escalate", "block", "none"],
+  ["close_account", "block", null, "G0"]
+]

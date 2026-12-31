@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/0.1/bindings/ct/evidence-entry.schema.json",
+  "title": "MAP entry in a Content Telemetry data.evidence array",
+  "description": "How a MAP record is referenced from a CT 1.0 content_grounded or content_cited event (CT \u00a76.8). CT interprets nothing in the entry; this schema constrains only entries whose scheme is the MAP scheme.",
+  "type": "object",
+  "required": [
+    "scheme",
+    "ref",
+    "digest"
+  ],
+  "properties": {
+    "scheme": {
+      "const": "https://modelaccountabilityprotocol.io/map/0.1"
+    },
+    "ref": {
+      "type": "string",
+      "format": "uri",
+      "description": "Resolvable, access-controlled URI of the MAP record."
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "SHA-256 of the JCS (RFC 8785) serialization of the record served at ref."
+    }
+  }
+}

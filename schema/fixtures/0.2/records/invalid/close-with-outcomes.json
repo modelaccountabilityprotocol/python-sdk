@@ -1,0 +1,52 @@
+{
+  "map_version": "0.2",
+  "record_id": "01M8RV1YV00000000000000CPM",
+  "issued_at": "2026-12-08T13:00:12Z",
+  "step": {
+    "run_id": "run-l3-handoff",
+    "step_id": "triage.close",
+    "agent": {
+      "agent_id": "triage",
+      "role": "accountable",
+      "embodiment": "agent"
+    },
+    "seq": 8,
+    "prev": "sha256:a16f963b72894c931c5256abd608d986eb5b71f4053cce5b87ef371b98ce255f"
+  },
+  "close": {
+    "status": "completed",
+    "closed_by": "executor",
+    "records": 12,
+    "heads": [
+      {
+        "agent_id": "billing",
+        "seq": 4,
+        "digest": "sha256:332554ce01ef2d81270786283965f460b7e6ed1b73188bb0ae3405c979733faa"
+      }
+    ]
+  },
+  "trust_refs": [],
+  "attestation": {
+    "issuer": "self"
+  },
+  "outcomes": [
+    {
+      "of": {
+        "record_id": "01M8RV1M380000000000000CP9",
+        "digest": "sha256:5ae05e7f6a063c00c35e59db32ad19fed6ed77c20022c7506f1541a8f4d396c4",
+        "action_id": "toolu_triage_1_a1"
+      },
+      "status": "succeeded",
+      "output": {
+        "digest": "sha256:b1e4686a5fd397bf54b7f2c215aa31a3e9e2f8c4fb995cf7b7e9fd1f76f89e78",
+        "media_type": "application/json",
+        "content": {
+          "order_id": "A-1001",
+          "total": 59.0
+        }
+      },
+      "observed_at": "2026-12-08T13:00:01Z",
+      "reported_by": "executor"
+    }
+  ]
+}

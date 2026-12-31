@@ -1,0 +1,69 @@
+name: ci
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run; runs on main and dev always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: python-sdk
+      - name: The map commit the schemas are pinned to
+        id: pin
+        run: echo "commit=$(python3 -c 'import json; print(json.load(open("python-sdk/schema/PINNED.json"))["commit"])')" >> "$GITHUB_OUTPUT"
+      # map-validate and the spec fixtures, at exactly that commit, beside the SDK (as ../map in a local checkout).
+      - uses: actions/checkout@v6
+        with:
+          repository: modelaccountabilityprotocol/map
+          ref: ${{ steps.pin.outputs.commit }}
+          path: map
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: python-sdk/pyproject.toml
+      - name: Install
+        run: |
+          pip install -e './python-sdk[dev,otel]' ./map
+          python -c "import map_validate.v02"  # the tests compare our records with map-validate; never skip that
+      - name: Schemas and fixtures match the pin
+        working-directory: python-sdk
+        run: |
+          python tools/pin_schema.py ../map
+          changed="$(git status --porcelain schema/)"
+          if [ -n "$changed" ]; then
+            echo "::error::schema/ differs from map at the pinned commit; re-run tools/pin_schema.py and commit"
+            echo "$changed"
+            exit 1
+          fi
+      - name: Tests (examples included)
+        working-directory: python-sdk
+        run: pytest -q -rs
+
+  # The one check the ruleset on main requires: passes only when every job above passed.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All jobs passed
+        run: |
+          echo "test: ${{ needs.test.result }}"
+          test "${{ needs.test.result }}" = success

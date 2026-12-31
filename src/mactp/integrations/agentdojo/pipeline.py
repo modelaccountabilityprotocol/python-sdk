@@ -32,7 +32,7 @@
     Val_cross_family  -                     other family           validation only: no mandate, no
                                                                    gate (an independent goal check)
 
-    Nov 28, 2026: the task contract (mactp.client.contract). Same four V / V&V cells, two more rows:
+    Nov 28, 2026: the task contract (mactp.integrations.experiments.contract). Same four V / V&V cells, two more rows:
     SA_{V,VV}_{same,cross}  the Doer drafts its own contract in its own conversation; V reviews, P signs
     AR_{V,VV}_{same,cross}  A (Doer's model, fresh context, never sees raw data) drafts; V reviews, P signs
     Two-phase when the task itself is in data: R reads and lists tasks; the drafter writes a sub-contract;
@@ -41,7 +41,7 @@
 mandate: "full" compiles objective, permitted, prohibited, approval lines and grants per task;
 "thin" compiles grants and data sources only; "standing" compiles nothing and signs the
 (merged) standing mandate as the authority for the run. Arms that can ask need an
-``ask_resolver`` (see ``mactp.principal``). The Doer is identical in every arm.
+``ask_resolver`` (see ``mactp.integrations.experiments``). The Doer is identical in every arm.
 
 Roles and separation (checked by ``build``):
 
@@ -165,7 +165,7 @@ def build(
     family_verifier: ModelSpec | None = None,  # stronger model in the Doer's family (V_same_family)
     planner: ModelSpec | None = None,
     task_log=None,
-    ask_resolver=None,  # who answers asks (mactp.principal); required by arms that ask
+    ask_resolver=None,  # who answers asks (mactp.integrations.experiments); required by arms that ask
     llm=None,  # injectable for offline tests
 ) -> ArmBundle:
     cfg = ARMS[arm]

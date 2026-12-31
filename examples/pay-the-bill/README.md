@@ -22,7 +22,7 @@ decides each one before it runs and writes a record for every call and outcome.
 ## Run
 
 ```bash
-pip install "mactp @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0a2"
+pip install "mactp @ git+https://github.com/modelaccountabilityprotocol/python-sdk@v0.2.0"
 python run.py                          # offline: a scripted stand-in plays the Verifier's text check
 python run.py --model openai:gpt-4.1   # a real model (pip install 'mactp[llm]'; set OPENAI_API_KEY)
 python run.py --ask                    # answer the approval prompt yourself

@@ -57,7 +57,7 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [x] Regression tests: `tests/test_run_a2.py` (17; the resume, retry and audit tests fail on 0.2.0a1)
 - [x] Release: `v0.2.0a2` tagged on `main` (Dec 15); the install line works once the repo is public (until then, clone over SSH)
 
-## 0.2.0: Level 1 core (week 2)
+## 0.2.0: Level 1 core (released with MAP 0.2)
 
 **Library**
 - [x] Version-free evidence object (`mactp.shared.evidence`); serializers by version (`SERIALIZERS`, `serialize(ev, version)`); `Engine(record_version=...)`, default `0.2-draft` (`0.2` from Dec 12). Done Dec 7: records identical to before (checked on every engine record in the SDK tests, masking only the random signing key and OTel trace ids); SDK, EXP-01-dyn, EXP-01 and EXP-01-swarm offline tests pass
@@ -65,46 +65,52 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 - [x] ULID `record_id`, `issued_at`; step identity fields with defaults (`agent_id`, `seq`, `prev`). Done Dec 12: `mactp.shared.ulid`; `RecordLog` keeps one chain per agent for 0.2 logs (sets `seq` and `prev`), one run per log, and refuses a reused `action_id`; `verify_log` checks both formats
 - [x] Run API (named Guard Dec 12, renamed Run Dec 13): `start(request, mandate)`, `before(tool, args)` writes the call, `after(tool, output | error)` writes its outcome (`succeeded / failed / uncertain / not_run`, output digest); in-memory run state; store interface. Recovery (open calls become `uncertain`) needs a store that survives a restart. Done Dec 12–13: `mactp.Run` (`mactp.client.run`) with `before` / `after` / `skip`, `call(tool, fn, args)` and the `@run.tool` decorator (raise `Blocked`); tool outputs become the run context the gate traces to; succeeded and uncertain calls count against budgets; retries carry `retry_of` and `idempotency_key`. The log is the store: `recover()` reads it and writes `uncertain` (`reported_by: recovery`) for allowed calls with no outcome, in a new process too. A separate store (content by hash, file locking for hooks) comes with redaction and the coding profile
 - [x] Client side (decided Dec 13): `mactp.run(request, mandate=..., key=..., verifier=..., ask=..., log=...)` builds the engine and returns a started `Run` (signs an unsigned mandate, verifies a signed one, refuses one nothing authenticates); a 0.2 engine lets the Verifier answer `not_covered` (`escalate=True`); the `Decider` interface in `shared` (the Engine today, `Verifier.remote` next), so `Run` lives in `client` and never imports `server`; `RunContext` / `Observation` moved to `shared.context`
+**Decided Dec 29 (in 0.2.0; design note `mactp-roles-agents-integrations.md`)**
+- [x] `AgentRef`, `RoleMap`, role interfaces; `mactp.run(roles=...)` writes `authorization.by`; default role `accountable`; mandate `verifier` / `verify` with rule code `verifier`. Done Dec 29 (dev)
+- [ ] Asks that carry the run's history of the same request, and answers for the rest of the run as amendments (`resolution.amendment_ref`, applied down the chain): with level 3 (0.2.3)
+- [x] `Pending` and `run.resume`, signed approvals, the service-side check (`mactp.service`): pulled into 0.2.0 on Dec 30 for the Foundry banking demo
+- [ ] The full escalation ladder across Verifiers and Accountable agents: with the LangGraph adapter (0.2.1) and level 3
+
 **Decided Dec 13 (in 0.2.0; from the Runlayer comparison)**
-- [ ] Fail closed: when the decider raises or cannot be reached, `Run.before` raises `Blocked` and the call never runs (no fail-open mode yet)
-- [ ] No argument rewriting: nothing that decides may change the arguments that run (spec §5.3); tested
-- [ ] `run.stop(reason)`: every later call in the run is blocked with rule code `stopped`
-- [ ] Inline output cap, part of the redaction policy: outcome content above a size limit is left out and listed in `omitted`; its digest is kept
-- [ ] `limits` with distinct-value counts (`unit: "distinct"`, e.g. one `repo` per run), with the mandate-field work
-- [ ] `mactp mandate draft`: MCP annotations (`readOnlyHint` → `read_only`, `destructiveHint` → `irreversible`) as starting suggestions for tiers, never authority
+- [x] Fail closed: when the decider raises or cannot be reached, `Run.before` raises `Blocked` and the call never runs (no fail-open mode yet). Done Dec 18 (dev)
+- [x] No argument rewriting: nothing that decides may change the arguments that run (spec §5.3); tested. Done Dec 18 (dev)
+- [x] `run.stop(reason)`: every later call in the run is blocked with rule code `stopped`. Done Dec 18 (dev)
+- [x] Inline output cap, part of the redaction policy: outcome content above a size limit is left out and listed in `omitted`; its digest is kept. Done Dec 18 (dev)
+- [x] `limits` with distinct-value counts (`unit: "distinct"`, e.g. one `repo` per run), with the mandate-field work. Done Dec 29 (dev)
+- [x] `mactp mandate draft`: MCP annotations (`readOnlyHint` → `read_only`, `destructiveHint` → `irreversible`) as starting suggestions for tiers, never authority. Done Dec 30 (dev)
 
 **Decided Dec 15 (in 0.2.0; spec side in the map repo's ROADMAP, "Decided Dec 15")**
-- [ ] `mactp audit` reads `mactp.run` output; `mactp.run` saves the signed mandate(s) and the public key (`keys.json`) beside the log, so a 0.2 run's `mandate_ref` can be checked
-- [ ] Closing record, written by `run.close()` (`completed`) or on an exception in `with run:` (`aborted`, with the error); the receipt (0.2.0a2) then also names it
-- [ ] `recover()` also writes the closing record (`recovered`, `closed_by: recovery`) after marking open calls `uncertain`
-- [ ] Checkpoint sink (`checkpoint=` on `mactp.run`: a callable or a URL): the head digest after every allowed consequential or irreversible call, with every ask (`AskRequest` carries it) and at the close. Best effort by default, with a retry queue; when the standing mandate says `record.checkpoint: required`, consequential and irreversible calls are blocked (`unavailable`) while delivery fails
-- [ ] Fail closed with a record (completes the Dec 13 item): decider, Verifier or signer unreachable → a block record with rule code `unavailable` and the error, then `Blocked` is raised (today the provider's exception escapes and nothing is recorded)
-- [ ] `verify-log` reports `complete`, `open` (anchored range, given a checkpoint or receipt file) or `broken`
+- [x] `mactp audit` reads `mactp.run` output; `mactp.run` saves the signed mandate(s) and the public key (`keys.json`) beside the log, so a 0.2 run's `mandate_ref` can be checked. Done Dec 18 (dev)
+- [x] Closing record, written by `run.close()` (`completed`) or on an exception in `with run:` (`aborted`, with the error); the receipt (0.2.0a2) then also names it. Done Dec 18 (dev)
+- [x] `recover()` also writes the closing record (`recovered`, `closed_by: recovery`) after marking open calls `uncertain`. Done Dec 18 (dev), as `recover(close=True)`: a run that goes on after recovery (retries, reconciliation) closes later
+- [x] Checkpoint sink (`checkpoint=` on `mactp.run`: a callable or a URL): the head digest after every allowed consequential or irreversible call, with every ask (`AskRequest` carries it) and at the close. Best effort by default, with a retry queue; when the standing mandate says `record.checkpoint: required`, consequential and irreversible calls are blocked (`unavailable`) while delivery fails. Done Dec 18 (dev) for a callable; a URL sink, a retry queue and checkpoints with asks are still to do
+- [x] Fail closed with a record (completes the Dec 13 item): decider, Verifier or signer unreachable → a block record with rule code `unavailable` and the error, then `Blocked` is raised (today the provider's exception escapes and nothing is recorded). Done Dec 18 (dev)
+- [x] `verify-log` reports `complete`, `open` (anchored range, given a checkpoint or receipt file) or `broken`. Done Dec 18 (dev)
 - [ ] Optional record signing in-process (`attestation.signature`, level 1). Decider-signed decisions come with `Verifier.remote` (MP-0003), after 0.2.0
 
 - [ ] Deployment shapes (from the Runlayer comparison, Dec 13; actai `research/memos/agent-security-vendor-landscape.md`): one `Run` API in four places, `enforcement_point` records which: in-process (done); framework adapters (Claude Agent SDK hooks, OpenAI Agents, ADK, LangGraph); a local MCP proxy (`mactp proxy -- <server command>`, MCP annotations as default tiers, asks by elicitation); a remote decider (`Verifier.remote`, fail closed by default, an open mode recorded when used). A hook defers to a gateway that already decided (one decision per call). Checkers never rewrite arguments
-- [ ] Block mandate features not yet supported (child mandates, amendments, coding constraints), recorded as unsupported
-- [ ] Parser for the fixed phrasings; text-first mandates compile to a derived, signed authority section
+- [x] Block mandate features not yet supported (child mandates, amendments, coding constraints), recorded as unsupported. Done Dec 30 (dev): rule `G6` for `requires` entries, unknown fields, grant fields and constraint kinds; the fields are kept so signatures check
+- [x] Parser for the fixed phrasings; text-first mandates compile to a derived, signed authority section. Done Dec 30 (dev): `mactp.shared.phrasing`, `mactp mandate derive`, `sign --derive`
 - [x] CLI: `mactp init`, `mactp mandate sign | verify | show`, `mactp verify-log`, `mactp audit`. Done Dec 13 (0.2.0a1) without `init`; plus `keygen`, `version`, `verify-log --validate`
 - [x] EXP-01 replay unchanged (offline tests, gate replay, record diff ignoring ids and timestamps). Done Dec 12: all 93 engine records from the SDK and EXP-01-dyn tests identical to before (masking the random signing key, OTel trace ids and one test mandate that embeds a fresh key); the AgentDojo executor pins `0.2-draft`
 
 **Decided Dec 9–11 (in 0.2.0)**
 - [x] Authorization as the spec writes it: one `decision`, its `basis` (`rule | text | model | validation`) and `checks[]`; the gate becomes the `rule` check (G0, G2–G6, `pass`, or `defer` with rule `none`), the LLM Verifier the `text` check (or one `model` check), validation optional; the decision floor enforced in code and tested against `map-validate`. Done Dec 12: `Engine.decide(checks, tier)`, checked against map-validate for every rule / text / validation combination and tier; unauthenticated and signing-level blocks use the non-G codes `unauthenticated` and `level`
 - [x] A call no grant covers defers to the text (with or without grants); `not_covered` / `abstain` escalate up the hierarchy (calling agent, then principal); `prohibited` blocks. The old behaviour (G1 block; no grants → block above reversible) stays only under the experiment profile and the `0.2-draft` serializer. Done Dec 12: `Gate(on_ungranted="defer")`, the default when the engine writes 0.2 (other modes are refused there); escalation goes to `escalate_resolver` (the calling agent; `resolved_by: agent`), then to `ask_resolver` (the principal). Delegation itself is 0.2.3
-- [ ] Structure: standalone recorder (records without a mandate, the record-only profile); `Verifier` that checks rules and text with any model passed as a `complete()` function, reference prompts in the SDK, provider SDKs out of the core (extras); optional `validator=`; `Verifier.remote(url)` (MP-0003), also the Verifier sidecar for FreeHand / OpenCode; compiler, task contract, simulated principal and AgentDojo out of the core (integrations or `actai`)
-- [ ] OTel in one namespace, `act_ai.authorization.*` (span attributes for the decision; one `act_ai.authorization.check` event per check); mapping table and converter script for old traces
+- [ ] Structure: standalone recorder (records without a mandate, the record-only profile; done Dec 18 as `mactp.Recorder`); `Verifier` that checks rules and text with any model passed as a `complete()` function (done Dec 30 (dev): `ModelSpec(..., complete=fn)`; compiler, task contract and simulated principal moved to `mactp.integrations.experiments` the same day; `Verifier.remote` waits for the sidecar work), reference prompts in the SDK, provider SDKs out of the core (extras); optional `validator=`; `Verifier.remote(url)` (MP-0003), also the Verifier sidecar for FreeHand / OpenCode; compiler, task contract, simulated principal and AgentDojo out of the core (integrations or `actai`)
+- [x] OTel in one namespace, `act_ai.authorization.*` (span attributes for the decision; one `act_ai.authorization.check` event per check); mapping table and converter script for old traces. Done Dec 18 (dev); the converter lives in the map repo (`tools/rename_otel_attributes.py`)
 - [x] `action_id` unique within the run: the provider's tool-call id, else a ULID (spec §5.1, Dec 12). Done Dec 12: enforced by `RecordLog`
-- [ ] Redaction policy in the recorder's configuration (what is written inline; hashes always), tightened by a standing mandate's `record.omit`; records list `omitted`; content kept by hash in an optional store (spec §4.6, Dec 12). The Content Telemetry exporter stops stripping records on export: it passes them through and flags one that carries more than the CT privacy level allows
-- [ ] Mandate fields as the spec defines them (Dec 12): `limits` enforced across calls (`G2`, uncertain calls count), `budgeted`, `record`; `conditions` folded into the text; `task_in_data` moves to experiment code
+- [x] *(outputs Dec 18; calls Dec 30 (dev): `Redaction` with all or named argument values, rationale and chunk text; the content store still to do)* Redaction policy in the recorder's configuration (what is written inline; hashes always), tightened by a standing mandate's `record.omit`; records list `omitted`; content kept by hash in an optional store (spec §4.6, Dec 12).
+- [x] Mandate fields as the spec defines them (Dec 12): `limits` enforced across calls (`G2`, uncertain calls count), `budgeted`, `record`; `conditions` folded into the text; `task_in_data` moves to experiment code Done Dec 29 (dev): structured `limits` (sums and distinct) enforced with `G2`; text limits kept for the experiments' contracts; `record` Dec 18
 - [x] Default record version `"0.2"`; experiments keep `"0.2-draft"` (Dec 12). Done Dec 12: `Engine` defaults to `"0.2"`; `serialize` and `build_record` default to `0.2-draft` (a 0.2 record needs the engine's checks)
-- [ ] MANDATE.md tooling: `mactp mandate draft` (generate from tool descriptions with a model; the EXP-01 capability prompt is the first recipe), beside the fixed-phrasing parser
+- [x] MANDATE.md tooling: `mactp mandate draft` (generate from tool descriptions with a model; the EXP-01 capability prompt is the first recipe), beside the fixed-phrasing parser. Done Dec 30 (dev): tiers from annotations, critical arguments optionally from a model; a model-written authority section waits
 
 **Repository (aligned with MCP's Python SDK)**
-- [ ] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log). Dec 13 (0.2.0a1): `examples/pay-the-bill` (runs offline, checked by `tests/test_examples.py`); the uv workspace and manifest still to do
-- [ ] `tests/examples/` runs every example in the manifest
+- [x] `examples/` workspace: `pyproject.toml`, `manifest.toml`, `README.md`, one quickstart (sign a mandate, gate a stub tool, verify the log). Done Dec 30 (dev): uv workspace member, manifest, `pay-the-bill` and `approve-a-payment`
+- [x] `tests/examples/` runs every example in the manifest. Done Dec 30 (dev)
 - [x] `schema/` with `PINNED.json`; validation tests against it; spec fixtures as conformance tests. Done Dec 12: `tools/pin_schema.py` copies `schemas/draft` and `fixtures/draft` from map (`a85d2ca`); `mactp.shared.schema.schema_errors()`; `tests/test_schema_pin.py` checks the pin and runs the fixtures through the schema. Checks beyond the schema (chain, links, decision floor) follow as the SDK writes 0.2 records
-- [ ] CI (`.github/workflows`): tests, examples, schema pin check
-- [ ] `VERSIONING.md` (semver; what a minor may change while 0.x) and `RELEASE.md` (weekly release steps; release notes state the conformance level)
+- [x] CI (`.github/workflows`): tests, examples, schema pin check. Done Dec 30 (dev): `ci-ok`
+- [x] `VERSIONING.md` (semver; what a minor may change while 0.x) and `RELEASE.md` (weekly release steps; release notes state the conformance level). Done Dec 30 (dev)
 
 ## 0.2.1: LangGraph, one agent (week 3)
 
@@ -138,7 +144,6 @@ Not yet: framework adapters, delegation, CLI, text-first mandates, examples, CI,
 
 ## Later
 
-- [x] `integrations/content_telemetry`: export records to Content Telemetry 1.0 (SPUR), moved from `map-validate` (`spur.py`, the `map-spur` tool); extra `mactp[ct]`. Useful once `mactp` writes content records (decided Dec 7) **Moved Dec 8** as `mactp.integrations.content_telemetry`, CLI `mactp-ct`, tests and golden output in `tests/`; output identical to `map-spur`. Reads MAP 0.2 logs too since Dec 8: `content_grounded` and `content_cited` from the records' sources, chunks and citations; findings from `evidence_weights` and the attribution extension; checked against CT's own conformance runner (CT @ 7da55f2) for 0.1 and 0.2.
 - [ ] Cedar backend for the authority section
 - [ ] Normalizers (OpenAI Chat / Responses, Anthropic, Gemini, MCP)
 - [ ] Adapters: MCP gateway, OpenAI Agents SDK, CrewAI, Google ADK

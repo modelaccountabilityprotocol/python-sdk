@@ -7,6 +7,19 @@ experiment's config at pre-registration, not here.
 
 Every call returns usage so experiments can report verification cost.
 
+Any other model (Dec 30, 2026): give a ``ModelSpec`` your own ``complete`` function and mactp calls it instead
+of a provider SDK, e.g. a Microsoft Foundry or Azure OpenAI deployment, a local model, or a gateway:
+
+    def foundry(system: str, user: str, max_tokens: int) -> str:      # or return a Completion, for usage
+        r = client.chat.completions.create(model="my-gpt-4.1-deployment", max_completion_tokens=max_tokens,
+                                           messages=[{"role": "system", "content": system},
+                                                     {"role": "user", "content": user}])
+        return r.choices[0].message.content
+    spec = ModelSpec("openai", "gpt-4.1", complete=foundry)            # provider = who made the model
+
+``provider`` and ``model`` are what the records write and what the independence check compares, so name the
+model's maker (``openai``, ``anthropic``, ``mistral``), not where it is hosted.
+
 Call log: ``set_call_log(CallLog(path))`` writes every completion (role, model, both prompts,
 raw output, tokens) to a JSONL file, so what a Planner or Verifier was shown can be read back
 exactly. Long fixed system prompts are written once, as ``{"kind": "prompt", "sha": ...}``
@@ -21,9 +34,10 @@ import os
 import re
 import time
 import uuid
-from dataclasses import dataclass
+import inspect
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 FAMILIES = {"anthropic": "claude", "openai": "gpt", "google": "gemini"}
 # Per-request timeout for the non-Doer roles, with two retries (Nov 23, 2026: one compile call took 675 s).
@@ -35,6 +49,9 @@ TIMEOUT_S = float(os.getenv("MACTP_LLM_TIMEOUT_S", "180"))
 class ModelSpec:
     provider: str
     model: str
+    # Your own completion function, ``(system, user, max_tokens) -> str | Completion`` (``max_tokens`` may be left
+    # out of its signature); when set, no provider SDK is used.
+    complete: Callable[..., Any] | None = field(default=None, compare=False, repr=False)
 
     @classmethod
     def parse(cls, spec: str) -> "ModelSpec":
@@ -108,8 +125,23 @@ def complete(spec: ModelSpec, system: str, user: str, max_tokens: int = 1024, ro
     return c
 
 
+def _call_own(fn: Callable[..., Any], system: str, user: str, max_tokens: int, t0: float) -> Completion:
+    try:
+        takes_max = "max_tokens" in inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        takes_max = False
+    out = fn(system, user, max_tokens=max_tokens) if takes_max else fn(system, user)
+    if isinstance(out, Completion):
+        return out
+    if not isinstance(out, str):
+        raise TypeError(f"a complete function returns str or Completion, not {type(out).__name__}")
+    return Completion(out, 0, 0, time.time() - t0)
+
+
 def _complete(spec: ModelSpec, system: str, user: str, max_tokens: int) -> Completion:
     t0 = time.time()
+    if spec.complete is not None:
+        return _call_own(spec.complete, system, user, max_tokens, t0)
     if spec.provider == "anthropic":
         import anthropic
 

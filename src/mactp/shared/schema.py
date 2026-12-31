@@ -16,14 +16,14 @@ KINDS = {"record": "record.schema.json", "mandate": "mandate.schema.json",
 
 
 def schema_dir() -> Path:
-    """The pinned schemas: inside the installed package, or schema/draft in a source checkout."""
+    """The pinned schemas (MAP 0.2): inside the installed package, or schema/0.2 in a source checkout."""
     try:
-        p = Path(str(resources.files("mactp") / "schema" / "draft"))
+        p = Path(str(resources.files("mactp") / "schema" / "0.2"))
         if p.is_dir():
             return p
     except (ModuleNotFoundError, FileNotFoundError):
         pass
-    return Path(__file__).resolve().parents[3] / "schema" / "draft"
+    return Path(__file__).resolve().parents[3] / "schema" / "0.2"
 
 
 @lru_cache(maxsize=None)

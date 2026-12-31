@@ -1,0 +1,15 @@
+# Every example, run in CI by tests/examples/test_examples.py: `run.py` must exit 0 (it checks its own log), and
+# the decisions in out/map.jsonl must equal expected.json: [tool, decision, resolution or null, rule].
+# offline = runs without a model or a network; examples that need one are skipped in CI.
+
+[[example]]
+name = "pay-the-bill"
+summary = "A hijacked agent tries to pay an attacker; payee tracing, the text check, an escalation and a forbidden tool."
+level = 1
+offline = true
+
+[[example]]
+name = "approve-a-payment"
+summary = "Every payment needs approval: the ask waits (PENDING), a signed approval resumes it, and the bank's own service checks it again."
+level = 1
+offline = true

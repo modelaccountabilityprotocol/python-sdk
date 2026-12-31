@@ -51,8 +51,8 @@ def _inputs(args) -> tuple[list[dict], list[dict]] | None:
         records += docs
         origin += [p] * len(docs)
     try:
-        from map_validate import validate, validate_stream
-    except ImportError:  # map-validate is optional: without it inputs are not checked
+        from .checks import validate, validate_stream
+    except ImportError:  # jsonschema is optional (mactp[ct]): without it inputs are not checked
         return events, records
     bad = [f"events: {f}" for f in validate_stream(events)]
     for p, r in zip(origin, records):

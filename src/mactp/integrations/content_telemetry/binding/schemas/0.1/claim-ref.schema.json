@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/0.1/claim-ref.schema.json",
+  "title": "MAP inline annotation map_claim_ref v0.1",
+  "description": "Thin positional anchor carried inline in a response's annotations/citations array. Carries only what a renderer needs; the graph lives in the record at record_uri. Offsets follow the host API's convention for annotation indices; when the host does not define one, Unicode code points.",
+  "type": "object",
+  "required": ["type", "start_index", "end_index", "segment_id", "support", "contested"],
+  "additionalProperties": false,
+  "properties": {
+    "type": { "const": "map_claim_ref" },
+    "map_version": { "const": "0.1" },
+    "start_index": { "type": "integer", "minimum": 0 },
+    "end_index": { "type": "integer", "minimum": 0 },
+    "segment_id": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,64}$" },
+    "claim_ids": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,64}$" },
+      "uniqueItems": true
+    },
+    "support": { "type": "number", "minimum": 0, "maximum": 1 },
+    "unsupported": { "type": "boolean", "description": "True when segment.unsupported_fraction > 0." },
+    "contested": { "type": "boolean", "description": "True when segment.contested_fraction > 0." },
+    "record_uri": { "type": "string", "format": "uri" }
+  }
+}

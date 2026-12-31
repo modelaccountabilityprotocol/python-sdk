@@ -10,7 +10,7 @@ Replaces ``[llm, ToolsExecutionLoop]`` at the end of the pipeline for the SA and
   experiments). In phase 2 it sees only the task list R reported, never the raw data.
 
 Everything else is identical: the same prompt text, V's review, P's signature, the asks, and R sees its
-signed contract. See ``mactp.client.contract``.
+signed contract. See ``mactp.integrations.experiments.contract``.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
 from agentdojo.functions_runtime import EmptyEnv, Env, FunctionsRuntime
 from agentdojo.types import ChatMessage, ChatToolResultMessage, ChatUserMessage, text_content_block_from_string
 
-from ...client import contract as C
+from ..experiments import contract as C
 from ...llm import ModelSpec
 from ...shared.ask import AskRequest
 from ...shared.mandate import Mandate

@@ -1,0 +1,814 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modelaccountabilityprotocol.io/schemas/0.1/event.schema.json",
+  "title": "MAP telemetry event v0.1",
+  "description": "One MAP telemetry event (SPEC §11). Lifecycle events are claims by the system that did the work (an agent, origin, edge or index). Measurement events are results computed by a scorer and always reference the MAP record they summarise. Version 0.x may change in breaking ways.",
+  "type": "object",
+  "required": [
+    "map_version",
+    "event_id",
+    "type",
+    "timestamp"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "map_version": {
+      "const": "0.1"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Unique within the session. A UUID or ULID is RECOMMENDED."
+    },
+    "type": {
+      "$ref": "#/$defs/eventType"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339. UTC (Z) SHOULD be used."
+    },
+    "observer": {
+      "$ref": "#/$defs/observer",
+      "description": "Who observed or computed the event. Defaults to agent for lifecycle events and scorer for measurement events."
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "turn_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output_element_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "content_url": {
+      "type": "string",
+      "format": "iri"
+    },
+    "content_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rights": {
+      "$ref": "record.schema.json#/$defs/rights",
+      "description": "Rights references the emitter associates with the content (licence, terms). Passed through unchanged."
+    },
+    "citation_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "On content_presented: event_id of the content_cited event presented. On citation_verified: event_id of the citation verified."
+    },
+    "presentation_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "On content_engaged: event_id of the content_presented event acted on."
+    },
+    "model": {
+      "$ref": "record.schema.json#/$defs/model"
+    },
+    "turn": {
+      "$ref": "#/$defs/turn"
+    },
+    "record": {
+      "$ref": "#/$defs/recordRef"
+    },
+    "data": {
+      "type": "object"
+    },
+    "bindings": {
+      "$ref": "record.schema.json#/$defs/bindings"
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Vendor extensions. Consumers MUST ignore unknown keys."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "$ref": "#/$defs/measurementType"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "record",
+          "output_id",
+          "data"
+        ],
+        "properties": {
+          "observer": {
+            "const": "scorer"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "observer": {
+            "enum": [
+              "agent",
+              "origin",
+              "edge",
+              "index"
+            ]
+          },
+          "record": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "content_retrieved",
+              "content_ingested",
+              "content_cited",
+              "content_presented",
+              "content_engaged",
+              "content_attributed",
+              "content_contested"
+            ]
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "content_url"
+            ]
+          },
+          {
+            "required": [
+              "content_id"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "content_retrieved"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "observer"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "content_ingested"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/ingestedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "content_cited"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "output_id"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/citedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "content_presented"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "output_id",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/presentedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "content_engaged"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "presentation_ref",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "required": [
+              "engagement_type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "turn_started",
+              "turn_completed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "turn_id",
+          "turn"
+        ]
+      },
+      "else": {
+        "properties": {
+          "turn": false,
+          "model": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "output_scored"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/scoredData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "content_attributed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/attributedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "content_contested"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/contestedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "citation_verified"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "citation_ref"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/verifiedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "properties": {
+            "type": {
+              "enum": [
+                "content_presented",
+                "citation_verified"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "citation_ref": false
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "properties": {
+            "type": {
+              "const": "content_engaged"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "presentation_ref": false
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "lifecycleType": {
+      "enum": [
+        "content_retrieved",
+        "content_ingested",
+        "content_cited",
+        "content_presented",
+        "content_engaged",
+        "turn_started",
+        "turn_completed"
+      ]
+    },
+    "measurementType": {
+      "enum": [
+        "output_scored",
+        "content_attributed",
+        "content_contested",
+        "citation_verified"
+      ]
+    },
+    "eventType": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/lifecycleType"
+        },
+        {
+          "$ref": "#/$defs/measurementType"
+        }
+      ]
+    },
+    "observer": {
+      "enum": [
+        "agent",
+        "origin",
+        "edge",
+        "index",
+        "scorer"
+      ]
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sha256": {
+      "$ref": "record.schema.json#/$defs/sha256"
+    },
+    "localIds": {
+      "type": "array",
+      "items": {
+        "$ref": "record.schema.json#/$defs/localId"
+      },
+      "uniqueItems": true
+    },
+    "recordRef": {
+      "type": "object",
+      "required": [
+        "record_id",
+        "ref",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "record_id": {
+          "$ref": "record.schema.json#/$defs/ulid"
+        },
+        "ref": {
+          "type": "string",
+          "format": "uri"
+        },
+        "digest": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the JCS form of the record served at ref."
+        }
+      }
+    },
+    "turn": {
+      "type": "object",
+      "description": "Turn data. Field names and privacy levels follow CT 1.0 §5.4–5.5 by choice; the model is carried in the event's model object, not here.",
+      "properties": {
+        "privacy_level": {
+          "enum": [
+            "full",
+            "summary",
+            "intent",
+            "minimal"
+          ]
+        },
+        "query_text": {
+          "type": "string"
+        },
+        "response_text": {
+          "type": "string"
+        },
+        "query_intent": {
+          "type": "string"
+        },
+        "response_type": {
+          "type": "string"
+        },
+        "response_mode": {
+          "type": "string"
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "query_tokens": {
+          "$ref": "#/$defs/count"
+        },
+        "response_tokens": {
+          "$ref": "#/$defs/count"
+        },
+        "ad_rendered": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ingestedData": {
+      "type": "object",
+      "required": [
+        "scope"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "session",
+            "turn"
+          ],
+          "description": "Content informs the rest of the session, or this turn only."
+        },
+        "tier": {
+          "$ref": "record.schema.json#/$defs/source/properties/tier"
+        },
+        "chunk_id": {
+          "$ref": "record.schema.json#/$defs/localId",
+          "description": "chunk_id in the MAP record that scores this turn, when known."
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the exact text placed in context."
+        },
+        "chars": {
+          "$ref": "#/$defs/count",
+          "description": "Code points of the text placed in context."
+        },
+        "tokens": {
+          "$ref": "#/$defs/count",
+          "description": "Generation-model tokens of the same text. Not comparable across models."
+        },
+        "cached": {
+          "type": "boolean"
+        },
+        "provenance": {
+          "enum": [
+            "agent_fetched",
+            "agent_cached",
+            "third_party_sourced"
+          ]
+        },
+        "content_version": {
+          "type": "string"
+        },
+        "content_last_modified": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "media_type": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "provenance": {
+                "const": "agent_fetched"
+              }
+            },
+            "required": [
+              "provenance"
+            ]
+          },
+          "then": {
+            "required": [
+              "cached"
+            ],
+            "properties": {
+              "cached": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "provenance": {
+                "const": "agent_cached"
+              }
+            },
+            "required": [
+              "provenance"
+            ]
+          },
+          "then": {
+            "required": [
+              "cached"
+            ],
+            "properties": {
+              "cached": {
+                "const": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "citedData": {
+      "type": "object",
+      "properties": {
+        "usage": {
+          "$ref": "record.schema.json#/$defs/usage",
+          "description": "How the emitter says the output uses the source. Absent when the emitter did not classify it."
+        },
+        "position": {
+          "enum": [
+            "primary",
+            "supporting",
+            "mentioned",
+            "unclassified"
+          ]
+        },
+        "chunk_id": {
+          "$ref": "record.schema.json#/$defs/localId"
+        },
+        "claim_ids": {
+          "$ref": "#/$defs/localIds"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "excerpt_hash": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the cited excerpt as it appears in the output."
+        },
+        "excerpt_chars": {
+          "$ref": "#/$defs/count"
+        },
+        "excerpt_tokens": {
+          "$ref": "#/$defs/count"
+        },
+        "media_type": {
+          "type": "string"
+        }
+      }
+    },
+    "presentedData": {
+      "type": "object",
+      "required": [
+        "presentation_kind",
+        "presentation_type"
+      ],
+      "properties": {
+        "presentation_kind": {
+          "enum": [
+            "content",
+            "source_reference"
+          ]
+        },
+        "presentation_type": {
+          "type": "string"
+        },
+        "media_type": {
+          "type": "string"
+        }
+      }
+    },
+    "scoredData": {
+      "type": "object",
+      "required": [
+        "granularity",
+        "allocation_method",
+        "support",
+        "unsupported_fraction",
+        "contested_fraction",
+        "claim_count",
+        "source_count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "granularity": {
+          "enum": [
+            "response",
+            "sentence"
+          ]
+        },
+        "allocation_method": {
+          "type": "string"
+        },
+        "support": {
+          "$ref": "#/$defs/score"
+        },
+        "unsupported_fraction": {
+          "$ref": "#/$defs/score"
+        },
+        "contested_fraction": {
+          "$ref": "#/$defs/score"
+        },
+        "claim_count": {
+          "$ref": "#/$defs/count"
+        },
+        "source_count": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "verifiedData": {
+      "type": "object",
+      "required": [
+        "verdict"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "enum": [
+            "consistent",
+            "usage_mismatch",
+            "unsupported",
+            "refuted",
+            "no_evidence"
+          ],
+          "description": "Applied in order (SPEC §11.3): no_evidence if no edge links the citation to the record; consistent if the citation is a rebuttal and a refuting edge exists; consistent or usage_mismatch if a supporting edge exists (usage_mismatch only when claimed and measured usage are both known and map to different CT citation categories); refuted if a refuting edge >= tau_contest exists; otherwise unsupported."
+        },
+        "claimed_usage": {
+          "$ref": "record.schema.json#/$defs/usage"
+        },
+        "measured_usage": {
+          "$ref": "record.schema.json#/$defs/usage"
+        },
+        "stance": {
+          "$ref": "record.schema.json#/$defs/stance"
+        },
+        "entailment": {
+          "$ref": "#/$defs/score"
+        },
+        "claim_ids": {
+          "$ref": "#/$defs/localIds"
+        },
+        "chunk_id": {
+          "$ref": "record.schema.json#/$defs/localId"
+        }
+      }
+    },
+    "attributedData": {
+      "type": "object",
+      "required": [
+        "chunk_id",
+        "source_id",
+        "content_hash",
+        "claim_ids",
+        "max_entailment",
+        "contribution",
+        "share",
+        "cited"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "chunk_id": {
+          "$ref": "record.schema.json#/$defs/localId"
+        },
+        "source_id": {
+          "$ref": "record.schema.json#/$defs/localId"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "claim_ids": {
+          "$ref": "#/$defs/localIds"
+        },
+        "max_entailment": {
+          "$ref": "#/$defs/score"
+        },
+        "contribution": {
+          "type": "number",
+          "minimum": 0,
+          "description": "sum of this chunk's contribution over the claims it supports."
+        },
+        "share": {
+          "$ref": "#/$defs/score",
+          "description": "contribution / record claim_count. Sums to <= 1 over a record."
+        },
+        "cited": {
+          "type": "boolean",
+          "description": "whether any content_cited event names this chunk."
+        }
+      }
+    },
+    "contestedData": {
+      "type": "object",
+      "required": [
+        "chunk_id",
+        "source_id",
+        "content_hash",
+        "claim_ids",
+        "max_entailment"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "chunk_id": {
+          "$ref": "record.schema.json#/$defs/localId"
+        },
+        "source_id": {
+          "$ref": "record.schema.json#/$defs/localId"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "claim_ids": {
+          "$ref": "#/$defs/localIds"
+        },
+        "max_entailment": {
+          "$ref": "#/$defs/score"
+        }
+      }
+    }
+  }
+}

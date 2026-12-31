@@ -1,10 +1,10 @@
 {
-  "source": "map schemas/draft",
-  "commit": "ee9298761846e34b2effe287529160dcf8d87c05",
+  "source": "map schemas/0.2",
+  "commit": "a8a10f0ecd7b76f7e4763b39eb561938a1e2ee03",
   "files": {
-    "record.schema.json": "sha256:c0f4f48cfae9ae54a2728e2c6df0fd8ec02b94198c8240a52b41f7f13ed956af",
-    "mandate.schema.json": "sha256:55cffb74a05bdbd36424803d30606ce01ca22d984bf13c2abc60a96de9479169",
-    "extensions/attribution.schema.json": "sha256:eba0e6d5f9376ecbb6bbe7d5668c7a4fb1ed80038eb30d8e0f61a85471a5a97c"
+    "record.schema.json": "sha256:8bfb9e33f4cdb106f38a89c164f596a0061da3ab658a7e21ec30f527992cac1b",
+    "mandate.schema.json": "sha256:86b17622b209aa3ea94df0be8e6de16abccdc30317e0eeecb734c1e169f62a50",
+    "extensions/attribution.schema.json": "sha256:7a63aea7e79256f34b6e64450adfc39eebe785720dd1cc07267148d836bf94bc"
   },
-  "fixtures": "sha256:198bd94ce748d9dc7a2348e400dc445d9062bb6e4c77d4b12fd9872840705d58"
+  "fixtures": "sha256:f09de5719aece60e174251fcae5a0098e81e95552f6a357e9719bc06d9b63ead"
 }
